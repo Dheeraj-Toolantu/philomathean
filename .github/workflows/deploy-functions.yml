@@ -1,0 +1,28 @@
+# Deploys the Cloud Functions, including sendAnnouncementPush, which sends phone notifications for app announcements
+# (admin panel → Announcements). Run it from Actions → "Deploy Cloud Functions" → Run workflow.
+# Needs the Firebase project on the Blaze (pay-as-you-go) plan and the FIREBASE_SERVICE_ACCOUNT secret, with the
+# Cloud Functions Admin, Service Account User and Artifact Registry Administrator roles added to it.
+name: Deploy Cloud Functions
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefix functions
+      - run: npm test --prefix functions
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Deploy functions and the latest security rules
+        run: npx --yes firebase-tools@14 deploy --only functions,firestore:rules,firestore:indexes,storage --project philomathean-a2c93 --non-interactive

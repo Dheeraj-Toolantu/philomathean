@@ -22,6 +22,25 @@ service cloud.firestore {
     }
     match /auditLogs/{logId} { allow read: if isAdmin(); allow write: if false; }
 
+    // ---------- App announcements (admin panel → Announcements) ----------
+    // Published announcements, updates and offers are public: the app shows them to everyone, signed in or not.
+    match /announcements/{announcementId} {
+      allow read: if resource.data.published == true || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+    // Phones and tablets that agreed to notifications register their push token here (the document id is the token).
+    // Anyone with the app may register their own device; only administrators (and Cloud Functions) can list them.
+    match /pushDevices/{token} {
+      allow create, update: if token.size() <= 512
+        && request.resource.data.keys().hasOnly(['token', 'platform', 'audience', 'uid', 'updatedAt'])
+        && request.resource.data.token == token
+        && request.resource.data.platform in ['android', 'ios']
+        && request.resource.data.audience in ['free', 'gold']
+        && (request.resource.data.uid == null || (request.auth != null && request.resource.data.uid == request.auth.uid))
+        && request.resource.data.updatedAt == request.time;
+      allow read, delete: if isAdmin();
+    }
+
     // ---------- Student portal ----------
     function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
     // Teacher and student accounts are kept apart: an account that is a teacher (or has asked to be one) never gets

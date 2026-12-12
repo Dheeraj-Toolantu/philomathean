@@ -1,6 +1,6 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth } from 'firebase/auth'
+import { connectAuthEmulator, getAuth, indexedDBLocalPersistence, initializeAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, initializeFirestore } from 'firebase/firestore'
 import { connectStorageEmulator, getStorage } from 'firebase/storage'
 
@@ -21,7 +21,10 @@ export const firebaseConfig = {
 const app = initializeApp(firebaseConfig)
 
 export const firebaseApp = app
-export const auth = getAuth(app)
+// Inside the Android / iOS app (Capacitor) the default web auth setup waits for browser popup helpers that a native
+// WebView never loads, so sign-in would hang; the app keeps its login in IndexedDB instead. The website is unchanged.
+const nativeApp = Boolean(globalThis.Capacitor?.isNativePlatform?.())
+export const auth = nativeApp ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app)
 export const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true })
 export const storage = getStorage(app)
 

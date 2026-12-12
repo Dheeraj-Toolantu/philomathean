@@ -1,0 +1,134 @@
+# Builds the Philomathean Past Papers app for Android and iOS (phones and tablets only; see src/mobile).
+#
+# Android: always builds a debug APK you can install for testing. With these repository secrets it also builds a
+#   signed release APK and the AAB for Google Play:
+#     ANDROID_KEYSTORE_BASE64   the upload keystore (.jks), base64-encoded
+#     ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Phone notifications (admin panel → Announcements) need the Firebase config files for the apps. Either commit them
+#   (android/app/google-services.json, ios/App/App/GoogleService-Info.plist) or add them as repository secrets
+#   GOOGLE_SERVICES_JSON and GOOGLE_SERVICE_INFO_PLIST (the files' contents). Without them the apps build and work,
+#   only without phone notifications.
+# iOS: compiles the app for the iOS Simulator (no Apple account needed) to prove it builds. App Store / TestFlight
+#   builds are archived and signed from Xcode on a Mac (see README → "Phone & tablet app").
+name: Mobile apps
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/mobile/**'
+      - 'src/firebase/**'
+      - 'src/components/site/paperInfo.js'
+      - 'mobile/**'
+      - 'android/**'
+      - 'ios/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/mobile-apps.yml'
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to attach the test APK to the "mobile-test-build" pre-release
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Firebase config for phone notifications (optional)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; fi
+          if [ -f android/app/google-services.json ]; then echo "Phone notifications: on"; else echo "::notice title=Phone notifications off (Android)::Add google-services.json (see README → Announcements & notifications)."; fi
+      - run: npm run mobile:build
+      - run: npx cap sync android
+      # GitHub's Ubuntu runners ship the Android SDK (ANDROID_HOME); Gradle fetches any missing platform itself.
+      - name: Build debug APK
+        working-directory: android
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: philomathean-papers-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+      # A direct download link for testers: the latest debug APK, attached to one pre-release that is replaced on every run.
+      - name: Publish the test APK as a GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk PhilomatheanPapers-test.apk
+          gh release delete mobile-test-build --cleanup-tag --yes || true
+          gh release create mobile-test-build PhilomatheanPapers-test.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Past Papers app (test build)" \
+            --notes "Debug build of the Philomathean Past Papers Android app from ${GITHUB_SHA::7} (${GITHUB_REF_NAME}). Install on an Android phone or tablet (allow installing from unknown sources). Not for the Play Store."
+      - name: Build signed release (APK + Play Store AAB)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+        working-directory: android
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::notice title=No signing key::Skipping the signed release build. Add the ANDROID_KEYSTORE_* secrets to build the Play Store AAB."
+            exit 0
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" ./gradlew --no-daemon assembleRelease bundleRelease
+          mkdir -p ../release && cp app/build/outputs/apk/release/*.apk app/build/outputs/bundle/release/*.aab ../release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: philomathean-papers-release
+          path: release/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: npm ci
+      - name: Firebase config for phone notifications (optional)
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > ios/App/App/GoogleService-Info.plist; fi
+      - run: npm run mobile:build
+      - run: npx cap sync ios
+      - name: Build for the iOS Simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          cd build/Build/Products/Debug-iphonesimulator && zip -qr "$GITHUB_WORKSPACE/PhilomatheanPapers-simulator.zip" App.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: philomathean-papers-ios-simulator
+          path: PhilomatheanPapers-simulator.zip
+          retention-days: 14

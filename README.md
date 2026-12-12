@@ -62,3 +62,79 @@ Students sign up at `/login` with email and password, Google or Facebook and lan
 - **Facebook setup**: create an app at [developers.facebook.com](https://developers.facebook.com) and add the **Facebook Login** product. Paste its App ID and App secret into Firebase's Facebook provider. Copy the OAuth redirect URI that Firebase shows (`https://philomathean-a2c93.firebaseapp.com/__/auth/handler`) into Facebook Login → Settings → Valid OAuth Redirect URIs. Switch the app to **Live** mode so students other than the app's admins can sign in.
 - **One account per email**: if a student signs in with Facebook using an email that already has an account (password or Google), the login page asks them to log in the original way once. Facebook is then linked to that account, so either method signs them in from then on. Then run `firebase deploy --only firestore:rules,storage` to deploy the updated rules.
 - **Note**: practice questions are bundled with the website, so Gold controls access in the app but does not hide question content. To protect paid questions, store them in Firestore behind rules.
+
+## Phone & tablet app (past papers)
+
+The past papers section for students is an **Android and iOS app only**. It runs on phones and tablets and is not on the website or on desktops:
+
+- The website build (`npm run build` → `dist`) never includes it. The app is built separately (`npm run mobile:build` → `dist-mobile`), and Capacitor packages that build into the native projects in `android/` and `ios/`.
+- Inside the app, Chromebooks running the Android app and Macs running the iPad app are refused. The iOS project also turns off "Designed for iPad" on Mac and on Vision Pro. In Play Console, leave ChromeOS devices out of the device catalogue too.
+
+What students get (code in `src/mobile`):
+
+- **No login to browse**: the app opens straight to the papers. Anyone can browse, search and read question papers and mark schemes.
+- **Log in only for solutions and downloads**: tapping a **Solution** or a **download** button opens the login screen (email or login ID and password, or create an account). After login the app carries on with what the student tapped. Teacher and admin accounts can browse, but solutions and downloads are for student accounts.
+- **Papers**: choose an exam board (IGCSE, AS & A Level, IBDP, MYP, SAT / ACT), then pick from two dropdowns, **Subject** (e.g. Mathematics) and **Code** (e.g. 0607). Picking a subject narrows the Code list. Picking a code alone fills in its subject. Once the choice points to one subject, its papers show on the same screen, with year and "With solutions" filters. The choice is remembered for next time. Search by code or year also works (e.g. `0625/22 2023`). Every paper card has one-tap buttons for its **question paper**, **mark scheme** and **solution**.
+- **Viewer**: a built-in PDF reader (PDF.js) with pinch and double-tap zoom. It only draws the pages near the screen, so even 200-page PDFs open quickly. Tabs at the top switch between the question paper, its mark scheme and its solution.
+- **Download**: save any document for offline use (the **Saved** tab), or use **Save to phone / share** to send a copy to Files, Google Drive, WhatsApp and so on.
+- **Solutions are for Gold members**, just as on the website: the links come from `memberPaperLinks`, which Firestore lets only active Gold students read. Free students can tap **Ask for Gold** in the Account tab, and an admin activates it under Admin → Students.
+- **Speed**: the paper list is kept on the device and opens instantly, then refreshes in the background. Recently opened PDFs are cached, and PDFs are downloaded by the phone itself (no bucket CORS needed).
+
+No Firestore or Storage rule changes are needed.
+
+### Develop
+
+Capacitor's command-line tools need **Node 24+**.
+
+```bash
+npm run mobile:dev        # the app in a browser at http://localhost:5173 (use the browser's phone/tablet device mode)
+npm run mobile:sync       # build the app and copy it into android/ and ios/
+npm run android:open      # open in Android Studio → Run on a phone, tablet or emulator
+npm run ios:open          # open in Xcode (on a Mac) → Run on an iPhone, iPad or simulator
+```
+
+In the browser preview, PDFs only open if the Storage bucket allows CORS from localhost. On a real device they always open.
+
+### Build and publish
+
+- **GitHub Actions → "Mobile apps"** runs on every change to the app. It produces:
+  - a debug **APK** you can install on any Android phone or tablet for testing. It is also attached to the **"Past Papers app (test build)"** pre-release under Releases, as a direct download link that is replaced on every run;
+  - an iOS Simulator build, which confirms the iOS app compiles.
+- **Google Play**: create an upload keystore once:
+
+  ```bash
+  keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+  ```
+
+  Then add it as repository secrets: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. The workflow then also builds a signed release APK and the `.aab` to upload to Play Console. The application ID is `in.philomathean.pastpapers`.
+- **App Store**: on a Mac, run `npm run mobile:sync && npm run ios:open`, choose your Apple Developer team under *Signing & Capabilities*, then go to *Product → Archive → Distribute App* (TestFlight / App Store). The bundle ID is `in.philomathean.pastpapers`. In App Store Connect, untick Mac and Vision Pro availability.
+- **Icons and splash screens** come from `assets/`. To regenerate them, run `npx @capacitor/assets generate`.
+
+### Announcements & notifications
+
+Admins can send **announcements, updates and offers / ads** to the app from **Admin → App announcements**:
+
+- **Writing one:** choose its type, a title, the message, and optionally a picture and a button with a link (for example "Enrol now" → WhatsApp). Then pick who sees it: **everyone**, **free students & visitors**, or **Gold members**.
+- **Delivery options:**
+  - **Show in the app**: it appears in the app's **Updates** inbox (the bell on the Papers screen, with an unread count). Untick it to keep a draft.
+  - **Pop up when the app opens**: for important news. Each student sees the pop-up once.
+  - **Send a phone notification**: reaches phones and tablets that allowed notifications, even when the app is closed. Tapping the notification opens the announcement.
+  - **Show until**: the announcement disappears from the app after that day.
+- **Results:** the list shows each announcement's status and how many devices its notification reached.
+
+The inbox and pop-ups work as soon as the new Firestore and Storage rules and the index are deployed. The website deploy on `main` deploys them, and so does the "Deploy Cloud Functions" workflow.
+
+**Phone notifications need four one-time steps:**
+
+1. **Firebase console → Project settings → Your apps:**
+   - add an **Android** app with package `in.philomathean.pastpapers` and download `google-services.json`;
+   - add an **iOS** app with bundle ID `in.philomathean.pastpapers` and download `GoogleService-Info.plist`.
+
+   Either commit them as `android/app/google-services.json` and `ios/App/App/GoogleService-Info.plist`, or paste their contents into the repository secrets `GOOGLE_SERVICES_JSON` and `GOOGLE_SERVICE_INFO_PLIST`. Without them, the apps still build and work, just without phone notifications.
+2. **iOS only:**
+   - In the Apple Developer account, create an **APNs key** (.p8). Upload it in Firebase console → Project settings → **Cloud Messaging** → Apple app configuration.
+   - In Xcode, the app's *Signing & Capabilities* must include **Push Notifications**. The project already has the entitlement.
+3. **Deploy the `sendAnnouncementPush` Cloud Function:** run **Actions → Deploy Cloud Functions**, or `firebase deploy --only functions`. Cloud Functions need the Firebase **Blaze** plan. The deploy also needs the `FIREBASE_SERVICE_ACCOUNT` service account to have the Cloud Functions Admin, Service Account User and Artifact Registry Administrator roles.
+4. **Rebuild the apps.** On first launch, the app asks once for permission to send notifications.
+
+Data: announcements are stored in `announcements/{id}` (published ones are public), pictures in Storage under `announcement-images/`, and registered phones in `pushDevices/{token}` (only admins can read them). Tokens of uninstalled apps are removed automatically when a send fails for them.

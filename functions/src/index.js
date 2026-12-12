@@ -6,3 +6,7 @@ exports.createResult = onCall(mutations.createResult)
 exports.deleteResult = onCall(mutations.deleteResult)
 exports.createPastPaper = onCall(mutations.createPastPaper)
 exports.deletePastPaper = onCall(mutations.deletePastPaper)
+
+// Phone notifications for app announcements (admin panel → Announcements).
+const { sendAnnouncementPush } = require('./announcementPush')
+exports.sendAnnouncementPush = onCall(sendAnnouncementPush)
