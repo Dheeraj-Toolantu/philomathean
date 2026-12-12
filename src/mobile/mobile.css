@@ -246,3 +246,10 @@ h1, h2, h3, p { margin: 0; }
 @media (min-width: 1100px) {
   .mp-subjects, .mp-grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* ---------- login on demand (solutions, downloads) ---------- */
+.ms-login-overlay { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg); animation: mv-up .22s cubic-bezier(.2,.8,.2,1); }
+.ms-auth { position: relative; }
+.ms-close { position: absolute; top: calc(var(--safe-top) + 10px); right: calc(var(--safe-right) + 10px); color: #fff; }
+.ms-close:active { background: rgba(255,255,255,.15); }
+.m-main .ms-auth { min-height: calc(100% - 0px); }

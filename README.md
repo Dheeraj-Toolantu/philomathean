@@ -72,7 +72,8 @@ The past papers section for students is an **Android and iOS app only**. It runs
 
 What students get (code in `src/mobile`):
 
-- **Log in** with their student account (email or login ID and password), or create one. Teacher and admin accounts are turned away.
+- **No login to browse**: the app opens straight to the papers. Anyone can browse, search and read question papers and mark schemes.
+- **Log in only for solutions and downloads**: tapping a **Solution** or a **download** button opens the login screen (email or login ID and password, or create an account). After login the app carries on with what the student tapped. Teacher and admin accounts can browse, but solutions and downloads are for student accounts.
 - **Papers**: choose an exam board (IGCSE, AS & A Level, IBDP, MYP, SAT / ACT) and a subject, then filter by year or "With solutions", or search by code or year (e.g. `0625/22 2023`). Every paper card has one-tap buttons for its **question paper**, **mark scheme** and **solution**.
 - **Viewer**: a built-in PDF reader (PDF.js) with pinch and double-tap zoom. It only draws the pages near the screen, so even 200-page PDFs open quickly. Tabs at the top switch between the question paper, its mark scheme and its solution.
 - **Download**: save any document for offline use (the **Saved** tab), or use **Save to phone / share** to send a copy to Files, Google Drive, WhatsApp and so on.

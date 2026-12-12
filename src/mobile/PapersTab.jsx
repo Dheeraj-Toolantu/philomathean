@@ -64,7 +64,7 @@ export function PapersHome({ pathway, setPathway, member, onSubject, onOpen, onD
 
   return <div className="mp-screen">
     <header className="mp-top">
-      <p className="mp-hello">Hi {firstName} 👋</p>
+      {firstName && <p className="mp-hello">Hi {firstName} 👋</p>}
       <h1>Past papers</h1>
       <label className="mp-search">
         <Search size={19} aria-hidden="true" />

@@ -1,15 +1,25 @@
 import { useState } from 'react'
-import { Eye, EyeOff, LogOut } from 'lucide-react'
+import { Eye, EyeOff, LogOut, X } from 'lucide-react'
 import { authErrorMessage, resetStudentPassword, signInStudent, signOutStudent, signUpStudent } from '../firebase/student'
 import { loginIdToEmail } from '../firebase/loginId'
 
-const Brand = () => <div className="ms-brand">
-  <img src="./logo.png" alt="" width="72" height="72" />
-  <h1>Past papers</h1>
-  <p>Question papers, mark schemes and step-by-step solutions — in your pocket.</p>
-</div>
+// Why the login screen opened: browsing never needs an account, solutions and downloads do.
+const REASONS = {
+  solution: ['Log in to see the solution', 'Step-by-step solutions are for registered students. It only takes a minute.'],
+  download: ['Log in to download', 'Save papers on your phone and revise without internet once you’re logged in.'],
+  account: ['Your account', 'Log in to see solutions, download papers and manage your plan.'],
+}
+const Brand = ({ reason }) => {
+  const [title, text] = REASONS[reason] || ['Past papers', 'Question papers, mark schemes and step-by-step solutions — in your pocket.']
+  return <div className="ms-brand">
+    <img src="./logo.png" alt="" width="72" height="72" />
+    <h1>{title}</h1>
+    <p>{text}</p>
+  </div>
+}
+const Close = ({ onClose }) => onClose ? <button type="button" className="mv-icon ms-close" onClick={onClose} aria-label="Close"><X size={24} /></button> : null
 
-export default function SignIn() {
+export default function SignIn({ reason, onClose }) {
   const [mode, setMode] = useState('login')
   const [values, setValues] = useState({ name: '', id: '', password: '' })
   const [show, setShow] = useState(false)
@@ -36,7 +46,8 @@ export default function SignIn() {
   }
 
   return <main className="ms-auth">
-    <Brand />
+    <Close onClose={onClose} />
+    <Brand reason={reason} />
     <form className="ms-auth-card" onSubmit={submit}>
       <h2>{signup ? 'Create your student account' : 'Log in to continue'}</h2>
       {signup && <label className="ms-field"><span>Your name</span><input required autoComplete="name" value={values.name} onChange={set('name')} placeholder="e.g. Aarav Shah" /></label>}
@@ -58,12 +69,13 @@ export default function SignIn() {
 }
 
 // Teacher and admin accounts use the website; this app is for students.
-export function StudentsOnly({ email }) {
+export function StudentsOnly({ email, onClose }) {
   return <main className="ms-auth">
+    <Close onClose={onClose} />
     <Brand />
     <div className="ms-auth-card">
       <h2>This app is for students</h2>
-      <p className="ms-muted">{email} is a staff account. Teachers and administrators manage papers on the website. Log out and sign in with a student account to read papers here.</p>
+      <p className="ms-muted">{email} is a staff account. Solutions and downloads in this app are for student accounts. Log out and sign in with a student account to use them.</p>
       <button type="button" className="mv-button mv-button-block" onClick={signOutStudent}><LogOut size={18} /> Log out</button>
     </div>
   </main>

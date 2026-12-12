@@ -55,7 +55,7 @@ function Page({ pdf, number, width, ratio, onVisible }) {
   return <div ref={box} className="mv-page" style={{ width, height: Math.round(width * ratio) }} data-page={number} aria-label={`Page ${number}`} />
 }
 
-export default function Viewer({ set, initial, member, onClose }) {
+export default function Viewer({ set, initial, member, requireLogin = (reason, action) => action(), onClose }) {
   const [paper, setPaperState] = useState(initial)
   const [attempt, setAttempt] = useState(0)
   // What has loaded, tagged with the document (and retry) it belongs to; anything else counts as still loading.
@@ -84,20 +84,20 @@ export default function Viewer({ set, initial, member, onClose }) {
   useEffect(() => {
     if (locked) return undefined
     let cancelled = false
-    let loaded = null
+    let task = null
     const key = `${paper.id}|${attempt}`
     loadPdfData(paper, member, (progress) => { if (!cancelled) setLoadState({ key, pdf: null, ratio: 1.414, state: 'loading', progress }) })
-      .then((data) => getDocument({ data, isEvalSupported: false }).promise)
+      .then((data) => { task = getDocument({ data, isEvalSupported: false }); return task.promise })
       .then(async (document) => {
-        loaded = document
-        if (cancelled) return document.destroy()
+        if (cancelled) return undefined
         const first = (await document.getPage(1)).getViewport({ scale: 1 })
         if (cancelled) return undefined
         setLoadState({ key, pdf: document, ratio: first.height / first.width, state: 'ready', progress: 1 })
         rememberOpened(paper, set)
       })
       .catch((error) => { if (!cancelled) setLoadState({ key, pdf: null, ratio: 1.414, state: error?.code === 'locked' ? 'locked' : 'error', progress: 0 }) })
-    return () => { cancelled = true; loaded?.destroy() }
+    // Destroying the loading task frees the document and its worker (also if it is still loading).
+    return () => { cancelled = true; task?.destroy() }
   }, [paper, member, locked, attempt, set])
 
   // Page width follows the screen (rotation, split view on tablets).
@@ -207,17 +207,17 @@ export default function Viewer({ set, initial, member, onClose }) {
         <small>{[paper.subjectLabel, set?.code || paper.code].filter(Boolean).join(' · ')}</small>
       </div>
       {!locked && <>
-        <button type="button" className="mv-icon" onClick={save} disabled={busy === 'save'} aria-label={isSaved ? 'Saved on this device' : 'Save for offline use'}>
+        <button type="button" className="mv-icon" onClick={() => requireLogin('download', save)} disabled={busy === 'save'} aria-label={isSaved ? 'Saved on this device' : 'Save for offline use'}>
           {busy === 'save' ? <span className="mv-spinner mv-spinner-small" /> : isSaved ? <Check size={22} /> : <Download size={22} />}
         </button>
-        {isNativeApp && <button type="button" className="mv-icon" onClick={share} disabled={busy === 'share'} aria-label="Save to phone or share"><Share2 size={21} /></button>}
+        {isNativeApp && <button type="button" className="mv-icon" onClick={() => requireLogin('download', share)} disabled={busy === 'share'} aria-label="Save to phone or share"><Share2 size={21} /></button>}
       </>}
     </header>
 
     {docs.length > 1 && <div className="mv-doc-switch" role="tablist" aria-label="Document">
       {docs.map((doc) => {
         const item = set[doc.slot]
-        return <button key={doc.slot} type="button" role="tab" aria-selected={item.id === paper.id} className={item.id === paper.id ? 'active' : ''} onClick={() => setPaper(item)}>
+        return <button key={doc.slot} type="button" role="tab" aria-selected={item.id === paper.id} className={item.id === paper.id ? 'active' : ''} onClick={() => (item.kind === 'solved-question-paper' ? requireLogin('solution', () => setPaper(item)) : setPaper(item))}>
           {!canOpen(item, member) && <Lock size={13} />} {doc.label}
         </button>
       })}

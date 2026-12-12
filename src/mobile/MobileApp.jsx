@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { App as NativeApp } from '@capacitor/app'
-import { BookOpen, Download, UserRound } from 'lucide-react'
+import { BookOpen, Download, LogIn, UserRound } from 'lucide-react'
 import { PATHWAYS } from '../components/site/paperInfo'
 import { setsOf, useLibrary } from './library'
 import { useAccount } from './hooks'
@@ -22,6 +22,9 @@ const TABS = [
 ]
 const PATHWAY_KEY = 'mobile-pathway'
 
+// Staff accounts are told this app's account features are for students; everyone else gets the login form.
+const LoginScreen = ({ staffEmail, reason, onClose }) => staffEmail ? <StudentsOnly email={staffEmail} onClose={onClose} /> : <SignIn reason={reason} onClose={onClose} />
+
 export default function MobileApp() {
   const { session, member } = useAccount()
   const library = useLibrary()
@@ -33,8 +36,32 @@ export default function MobileApp() {
   const main = useRef(null)
   const setPathway = (value) => { setPathwayState(value); localStorage.setItem(PATHWAY_KEY, value) }
 
-  const open = useCallback((set, paper) => setViewing({ set, paper }), [])
-  const openDownloads = useCallback((set) => setSheet(set), [])
+  // Anyone can browse, search and read question papers without an account. Solutions and downloads need a student
+  // login: the action waits behind the login screen and carries on by itself once the student has signed in.
+  const signedIn = session.status === 'ready' && session.role === 'student'
+  const signedInRef = useRef(signedIn)
+  const [login, setLogin] = useState(null)
+  const pending = useRef(null)
+  const requireLogin = useCallback((reason, action) => {
+    if (signedInRef.current) return action()
+    pending.current = action
+    setLogin({ reason })
+  }, [])
+  useEffect(() => {
+    signedInRef.current = signedIn
+    if (!signedIn || !pending.current) return
+    const action = pending.current
+    pending.current = null
+    setLogin(null)
+    action()
+  }, [signedIn])
+  const closeLogin = useCallback(() => { pending.current = null; setLogin(null) }, [])
+
+  const open = useCallback((set, paper) => {
+    if (paper.kind === 'solved-question-paper') requireLogin('solution', () => setViewing({ set, paper }))
+    else setViewing({ set, paper })
+  }, [requireLogin])
+  const openDownloads = useCallback((set) => requireLogin('download', () => setSheet(set)), [requireLogin])
   // Saved / recent entries are matched back to their paper set (for the Paper ⇄ Mark scheme ⇄ Solution switch);
   // offline, a saved paper still opens on its own.
   const openStored = (item) => {
@@ -48,6 +75,7 @@ export default function MobileApp() {
   // Android back button: close the viewer, then the sheet, then go back a screen, then leave the app.
   const back = useRef(() => false)
   useEffect(() => { back.current = () => {
+    if (login) { closeLogin(); return true }
     if (viewing) { setViewing(null); return true }
     if (sheet) { setSheet(null); return true }
     if (tab === 'papers' && subject) { setSubject(''); return true }
@@ -63,11 +91,8 @@ export default function MobileApp() {
   // Warm up the viewer in the background so the first paper opens without waiting for it.
   useEffect(() => { const timer = setTimeout(() => import('./Viewer'), 1200); return () => clearTimeout(timer) }, [])
 
-  if (session.status === 'loading') return <main className="ms-splash"><img src="./logo.png" alt="" width="84" height="84" /><span className="mv-spinner" /></main>
-  if (session.status === 'signed-out' || !session.user) return <SignIn />
-  if (session.role !== 'student') return <StudentsOnly email={session.user.email} />
-
-  const firstName = (session.profile?.displayName || session.user.displayName || 'there').split(' ')[0]
+  const staff = session.status === 'ready' && session.user && session.role !== 'student'
+  const firstName = signedIn ? (session.profile?.displayName || session.user.displayName || 'there').split(' ')[0] : ''
   return <div className="m-app">
     <nav className="m-tabs" aria-label="Sections">
       <img className="m-tabs-logo" src="./logo.png" alt="" width="40" height="40" />
@@ -79,10 +104,17 @@ export default function MobileApp() {
       {tab === 'papers' && (subject
         ? <SubjectPapers key={subject} subjectKey={subject} member={member} onBack={() => setSubject('')} onOpen={open} onDownload={openDownloads} />
         : <PapersHome pathway={pathway} setPathway={setPathway} member={member} onSubject={setSubject} onOpen={open} onDownload={openDownloads} onOpenRecent={openStored} firstName={firstName} />)}
-      {tab === 'saved' && <SavedTab member={member} onOpen={openStored} />}
-      {tab === 'account' && <AccountTab session={session} />}
+      {tab === 'saved' && (signedIn ? <SavedTab member={member} onOpen={openStored} />
+        : <div className="mp-screen"><header className="mp-top"><h1>Saved</h1></header><div className="mv-empty">
+          <span className="mv-empty-icon"><Download size={28} /></span>
+          <h3>Log in to download papers</h3>
+          <p>Save question papers, mark schemes and solutions on this device and revise without internet.</p>
+          <button type="button" className="mv-button mv-button-primary" onClick={() => requireLogin('download', () => {})}><LogIn size={18} /> Log in</button>
+        </div></div>)}
+      {tab === 'account' && (signedIn ? <AccountTab session={session} /> : session.status === 'loading' ? <div className="mv-empty"><span className="mv-spinner" /></div> : <LoginScreen staffEmail={staff ? session.user.email : ''} reason="account" />)}
     </main>
     {sheet && <DownloadSheet set={sheet} member={member} onClose={() => setSheet(null)} />}
-    {viewing && <Suspense fallback={viewerFallback}><Viewer key={viewing.paper.id} set={viewing.set} initial={viewing.paper} member={member} onClose={() => setViewing(null)} /></Suspense>}
+    {viewing && <Suspense fallback={viewerFallback}><Viewer key={viewing.paper.id} set={viewing.set} initial={viewing.paper} member={member} requireLogin={requireLogin} onClose={() => setViewing(null)} /></Suspense>}
+    {login && <div className="ms-login-overlay"><LoginScreen staffEmail={staff ? session.user.email : ''} reason={login.reason} onClose={closeLogin} /></div>}
   </div>
 }
