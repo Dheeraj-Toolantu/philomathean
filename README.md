@@ -98,7 +98,7 @@ In the browser preview, PDFs only open if the Storage bucket allows CORS from lo
 ### Build and publish
 
 - **GitHub Actions → "Mobile apps"** runs on every change to the app. It produces:
-  - a debug **APK** you can install on any Android phone or tablet for testing;
+  - a debug **APK** you can install on any Android phone or tablet for testing. It is also attached to the **"Past Papers app (test build)"** pre-release under Releases, as a direct download link that is replaced on every run;
   - an iOS Simulator build, which confirms the iOS app compiles.
 - **Google Play**: create an upload keystore once:
 
