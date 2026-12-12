@@ -97,7 +97,7 @@ h1, h2, h3, p { margin: 0; }
 .mp-section { margin-top: 18px; }
 .mp-heading { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #56627a; }
 .mp-heading span { margin-left: auto; font-size: 13px; color: #8b96aa; text-transform: none; letter-spacing: 0; }
-.mp-sticky { position: sticky; top: calc(var(--safe-top) + 60px); z-index: 2; margin: 0 -16px 10px; padding: 10px 16px; background: rgba(244,246,251,.95); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.mp-sticky { position: sticky; top: var(--safe-top); z-index: 2; margin: 0 -16px 10px; padding: 10px 16px; background: rgba(244,246,251,.95); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
 .mp-subjects { display: grid; gap: 10px; }
 .mp-subject { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 12px 12px 14px; border-radius: var(--radius); background: #fff; border: 1px solid var(--line); text-align: left; color: #98a3b5; }
@@ -253,3 +253,17 @@ h1, h2, h3, p { margin: 0; }
 .ms-close { position: absolute; top: calc(var(--safe-top) + 10px); right: calc(var(--safe-right) + 10px); color: #fff; }
 .ms-close:active { background: rgba(255,255,255,.15); }
 .m-main .ms-auth { min-height: calc(100% - 0px); }
+
+/* ---------- Subject & Code dropdowns ---------- */
+.mp-dropdowns { display: flex; gap: 8px; align-items: stretch; }
+.mp-select { position: relative; flex: 1; min-width: 0; display: grid; padding: 7px 38px 7px 14px; min-height: 56px; border-radius: 14px; background: #fff; border: 1.5px solid var(--line); }
+.mp-select:focus-within { border-color: var(--navy); }
+.mp-select.active { border-color: var(--navy); background: var(--blue-soft); }
+.mp-select span { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.mp-select select { appearance: none; -webkit-appearance: none; width: 100%; border: 0; background: none; padding: 0; font: inherit; font-size: 16px; font-weight: 650; color: var(--ink); outline: none; text-overflow: ellipsis; }
+.mp-select::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.mp-select svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--navy); pointer-events: none; }
+.mp-clear { flex: none; width: 48px; display: grid; place-items: center; border-radius: 14px; background: #fff; border: 1.5px solid var(--line); color: var(--muted); }
+.mp-summary { margin: 14px 0 8px; color: var(--muted); font-size: 14.5px; }
+.mp-summary b { color: var(--ink); }
+@media (min-width: 768px) { .mp-dropdowns { max-width: 640px; } }

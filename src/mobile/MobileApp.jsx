@@ -2,10 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { App as NativeApp } from '@capacitor/app'
 import { BookOpen, Download, LogIn, UserRound } from 'lucide-react'
 import { PATHWAYS } from '../components/site/paperInfo'
-import { setsOf, useLibrary } from './library'
+import { EMPTY_FILTER, setsOf, useLibrary } from './library'
 import { useAccount } from './hooks'
 import { isNativeApp } from './platform'
-import { PapersHome, SubjectPapers } from './PapersTab'
+import { PapersHome } from './PapersTab'
 import SavedTab from './SavedTab'
 import AccountTab from './AccountTab'
 import DownloadSheet from './DownloadSheet'
@@ -21,6 +21,8 @@ const TABS = [
   ['account', 'Account', UserRound],
 ]
 const PATHWAY_KEY = 'mobile-pathway'
+const FILTER_KEY = 'mobile-filter'
+const savedFilter = () => { try { return { ...EMPTY_FILTER, ...JSON.parse(localStorage.getItem(FILTER_KEY) || '{}') } } catch { return EMPTY_FILTER } }
 
 // Staff accounts are told this app's account features are for students; everyone else gets the login form.
 const LoginScreen = ({ staffEmail, reason, onClose }) => staffEmail ? <StudentsOnly email={staffEmail} onClose={onClose} /> : <SignIn reason={reason} onClose={onClose} />
@@ -30,11 +32,14 @@ export default function MobileApp() {
   const library = useLibrary()
   const [tab, setTab] = useState('papers')
   const [pathway, setPathwayState] = useState(() => PATHWAYS.find((item) => item.id === localStorage.getItem(PATHWAY_KEY))?.id || 'IGCSE')
-  const [subject, setSubject] = useState('')
+  // Subject and Code dropdowns on the Papers screen; remembered so the app reopens where the student left off.
+  const [filter, setFilterState] = useState(savedFilter)
+  const setFilter = useCallback((value) => { setFilterState(value); localStorage.setItem(FILTER_KEY, JSON.stringify(value)) }, [])
+  const filtered = Boolean(filter.subject || filter.code)
   const [viewing, setViewing] = useState(null)
   const [sheet, setSheet] = useState(null)
   const main = useRef(null)
-  const setPathway = (value) => { setPathwayState(value); localStorage.setItem(PATHWAY_KEY, value) }
+  const setPathway = (value) => { setPathwayState(value); localStorage.setItem(PATHWAY_KEY, value); setFilter(EMPTY_FILTER) }
 
   // Anyone can browse, search and read question papers without an account. Solutions and downloads need a student
   // login: the action waits behind the login screen and carries on by itself once the student has signed in.
@@ -78,7 +83,7 @@ export default function MobileApp() {
     if (login) { closeLogin(); return true }
     if (viewing) { setViewing(null); return true }
     if (sheet) { setSheet(null); return true }
-    if (tab === 'papers' && subject) { setSubject(''); return true }
+    if (tab === 'papers' && filtered) { setFilter(EMPTY_FILTER); return true }
     if (tab !== 'papers') { setTab('papers'); return true }
     return false
   } })
@@ -87,7 +92,7 @@ export default function MobileApp() {
     const handle = NativeApp.addListener('backButton', () => { if (!back.current()) NativeApp.minimizeApp() })
     return () => { handle.then((listener) => listener.remove()) }
   }, [])
-  useEffect(() => { main.current?.scrollTo(0, 0) }, [tab, subject])
+  useEffect(() => { main.current?.scrollTo(0, 0) }, [tab, filter])
   // Warm up the viewer in the background so the first paper opens without waiting for it.
   useEffect(() => { const timer = setTimeout(() => import('./Viewer'), 1200); return () => clearTimeout(timer) }, [])
 
@@ -96,14 +101,12 @@ export default function MobileApp() {
   return <div className="m-app">
     <nav className="m-tabs" aria-label="Sections">
       <img className="m-tabs-logo" src="./logo.png" alt="" width="40" height="40" />
-      {TABS.map(([id, label, Icon]) => <button key={id} type="button" className={tab === id ? 'active' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => { if (id === tab && id === 'papers') setSubject(''); setTab(id) }}>
+      {TABS.map(([id, label, Icon]) => <button key={id} type="button" className={tab === id ? 'active' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => { if (id === tab && id === 'papers') setFilter(EMPTY_FILTER); setTab(id) }}>
         <Icon size={23} /><span>{label}</span>
       </button>)}
     </nav>
     <main className="m-main" ref={main}>
-      {tab === 'papers' && (subject
-        ? <SubjectPapers key={subject} subjectKey={subject} member={member} onBack={() => setSubject('')} onOpen={open} onDownload={openDownloads} />
-        : <PapersHome pathway={pathway} setPathway={setPathway} member={member} onSubject={setSubject} onOpen={open} onDownload={openDownloads} onOpenRecent={openStored} firstName={firstName} />)}
+      {tab === 'papers' && <PapersHome pathway={pathway} setPathway={setPathway} filter={filter} setFilter={setFilter} member={member} onOpen={open} onDownload={openDownloads} onOpenRecent={openStored} firstName={firstName} />}
       {tab === 'saved' && (signedIn ? <SavedTab member={member} onOpen={openStored} />
         : <div className="mp-screen"><header className="mp-top"><h1>Saved</h1></header><div className="mv-empty">
           <span className="mv-empty-icon"><Download size={28} /></span>

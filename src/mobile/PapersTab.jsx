@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ChevronRight, Clock, Download, FileCheck2, FileText, Lightbulb, Lock, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock, Download, FileCheck2, FileText, Lightbulb, Lock, Search, X } from 'lucide-react'
 import { filterPapers, groupPapers, pairPapers, PATHWAYS, SESSION_LABELS } from '../components/site/paperInfo'
-import { DOCS, setsOf, subjectsOf, useLibrary } from './library'
+import { DOCS, EMPTY_FILTER, setsOf, subjectsOf, useLibrary } from './library'
 import { canOpen } from './files'
 import { useRecent } from './hooks'
 
@@ -53,61 +53,104 @@ const SubjectRow = ({ subject, onOpen }) => <button type="button" className="mp-
   <ChevronRight size={20} aria-hidden="true" />
 </button>
 
-export function PapersHome({ pathway, setPathway, member, onSubject, onOpen, onDownload, onOpenRecent, firstName }) {
+// The Code dropdown's value for a subject listed without a syllabus code.
+const NO_CODE = '-'
+const codeValue = (subject) => subject.code || NO_CODE
+
+function Dropdown({ label, value, onChange, children }) {
+  return <label className={value ? 'mp-select active' : 'mp-select'}>
+    <span>{label}</span>
+    <select value={value} onChange={(event) => onChange(event.target.value)}>{children}</select>
+    <ChevronDown size={18} aria-hidden="true" />
+  </label>
+}
+
+// Papers screen. Two dropdowns, Subject and Code, filter it: subjects that match are listed, and once the
+// choice comes down to one subject its papers appear right here.
+export function PapersHome({ pathway, setPathway, filter, setFilter, member, onOpen, onDownload, onOpenRecent, firstName }) {
   const library = useLibrary()
   const recent = useRecent()
   const [query, setQuery] = useState('')
   const subjects = useMemo(() => subjectsOf(library.papers, pathway), [library.papers, pathway])
-  const pathwayPapers = useMemo(() => library.papers.filter((paper) => paper.pathway === pathway && DOCS.some((doc) => doc.kind === paper.kind)), [library.papers, pathway])
   const counts = useMemo(() => Object.fromEntries(PATHWAYS.map((item) => [item.id, library.papers.filter((paper) => paper.pathway === item.id && paper.kind === 'question-paper').length])), [library.papers])
+
+  const names = useMemo(() => [...new Set(subjects.map((subject) => subject.label))].sort((first, second) => first.localeCompare(second)), [subjects])
+  const codes = useMemo(() => [...new Set(subjects.filter((subject) => !filter.subject || subject.label === filter.subject).map(codeValue))]
+    .sort((first, second) => (first === NO_CODE) - (second === NO_CODE) || first.localeCompare(second)), [subjects, filter.subject])
+  const matches = useMemo(() => subjects.filter((subject) => (!filter.subject || subject.label === filter.subject) && (!filter.code || codeValue(subject) === filter.code)), [subjects, filter])
+  const filtered = Boolean(filter.subject || filter.code)
+  const chosen = filtered && matches.length === 1 ? matches[0] : null
+  const matchKeys = useMemo(() => new Set(matches.map((subject) => subject.key)), [matches])
+  const scopedPapers = useMemo(() => library.papers.filter((paper) => paper.pathway === pathway && DOCS.some((doc) => doc.kind === paper.kind) && (!filtered || matchKeys.has(paper.subjectKey))), [library.papers, pathway, filtered, matchKeys])
   const searching = query.trim().length >= 2
+
+  const pickSubject = (name) => {
+    const options = subjects.filter((subject) => subject.label === name).map(codeValue)
+    setFilter({ subject: name, code: options.length === 1 ? options[0] : options.includes(filter.code) ? filter.code : '' })
+  }
+  // A code belongs to one subject, so choosing it fills in the subject too.
+  const pickCode = (code) => setFilter({ subject: filter.subject || subjects.find((subject) => codeValue(subject) === code)?.label || '', code })
+  const openSubject = (key) => { const subject = subjects.find((item) => item.key === key); if (subject) setFilter({ subject: subject.label, code: codeValue(subject) }); setQuery('') }
 
   return <div className="mp-screen">
     <header className="mp-top">
       {firstName && <p className="mp-hello">Hi {firstName} 👋</p>}
       <h1>Past papers</h1>
-      <label className="mp-search">
-        <Search size={19} aria-hidden="true" />
-        <input type="search" enterKeyHint="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Subject, code (0625/22) or year" aria-label="Search papers" />
-        {query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search"><X size={18} /></button>}
-      </label>
       <div className="mp-pathways" role="tablist" aria-label="Exam board">
         {PATHWAYS.map((item) => <button key={item.id} type="button" role="tab" aria-selected={item.id === pathway} className={item.id === pathway ? 'active' : ''} onClick={() => setPathway(item.id)}>
           {item.title}{counts[item.id] ? <small>{counts[item.id].toLocaleString('en-IN')}</small> : null}
         </button>)}
       </div>
+      {subjects.length > 0 && <div className="mp-dropdowns">
+        <Dropdown label="Subject" value={filter.subject} onChange={(value) => (value ? pickSubject(value) : setFilter(EMPTY_FILTER))}>
+          <option value="">All subjects</option>
+          {names.map((name) => <option key={name} value={name}>{name}</option>)}
+        </Dropdown>
+        <Dropdown label="Code" value={filter.code} onChange={(value) => (value ? pickCode(value) : setFilter({ ...filter, code: '' }))}>
+          <option value="">All codes</option>
+          {codes.map((code) => <option key={code} value={code}>{code === NO_CODE ? 'No code' : code}</option>)}
+        </Dropdown>
+        {filtered && <button type="button" className="mp-clear" onClick={() => setFilter(EMPTY_FILTER)} aria-label="Clear subject and code"><X size={18} /></button>}
+      </div>}
+      <label className="mp-search">
+        <Search size={19} aria-hidden="true" />
+        <input type="search" enterKeyHint="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={chosen ? "Search e.g. paper 22 or 2023" : 'Subject, code (0625/22) or year'} aria-label="Search papers" />
+        {query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search"><X size={18} /></button>}
+      </label>
     </header>
 
     {library.status === 'loading' ? <div className="mp-subjects" aria-busy="true">{Array.from({ length: 6 }, (_, index) => <div key={index} className="mp-subject mv-skeleton" />)}</div>
       : library.status === 'error' ? <div className="mv-empty"><h3>You’re offline</h3><p>Connect to the internet once to load the paper list. Papers you save open offline after that.</p></div>
-        : searching ? <SearchResults papers={pathwayPapers} query={query.trim()} member={member} onOpen={onOpen} onDownload={onDownload} onSubject={onSubject} subjects={subjects} />
-          : <>
-            {recent?.some((item) => item.pathway === pathway) && <section className="mp-section">
-              <h2 className="mp-heading"><Clock size={15} /> Continue where you left off</h2>
-              <div className="mp-recent">{recent.filter((item) => item.pathway === pathway).slice(0, 6).map((item) => <button key={item.paperId} type="button" onClick={() => onOpenRecent(item)}>
-                <strong>{item.name}</strong><span>{[item.subjectLabel, item.code].filter(Boolean).join(' · ')}</span><em>{DOCS.find((doc) => doc.kind === item.kind)?.label}</em>
-              </button>)}</div>
-            </section>}
-            <section className="mp-section">
-              <h2 className="mp-heading">Choose a subject</h2>
-              {subjects.length ? <div className="mp-subjects">{subjects.map((subject) => <SubjectRow key={subject.key} subject={subject} onOpen={onSubject} />)}</div>
-                : <div className="mv-empty"><h3>Coming soon</h3><p>{PATHWAYS.find((item) => item.id === pathway)?.title} papers are being added. Check back shortly.</p></div>}
-            </section>
-          </>}
+        : searching ? <SearchResults papers={scopedPapers} query={query.trim()} member={member} onOpen={onOpen} onDownload={onDownload} onSubject={openSubject} subjects={matches} />
+          : chosen ? <SubjectPaperList key={chosen.key} subject={chosen} member={member} onOpen={onOpen} onDownload={onDownload} />
+            : <>
+              {!filtered && recent?.some((item) => item.pathway === pathway) && <section className="mp-section">
+                <h2 className="mp-heading"><Clock size={15} /> Continue where you left off</h2>
+                <div className="mp-recent">{recent.filter((item) => item.pathway === pathway).slice(0, 6).map((item) => <button key={item.paperId} type="button" onClick={() => onOpenRecent(item)}>
+                  <strong>{item.name}</strong><span>{[item.subjectLabel, item.code].filter(Boolean).join(' · ')}</span><em>{DOCS.find((doc) => doc.kind === item.kind)?.label}</em>
+                </button>)}</div>
+              </section>}
+              <section className="mp-section">
+                <h2 className="mp-heading">{filtered ? `Choose a code` : 'Choose a subject'}{filtered && <span>{matches.length}</span>}</h2>
+                {matches.length ? <div className="mp-subjects">{matches.map((subject) => <SubjectRow key={subject.key} subject={subject} onOpen={openSubject} />)}</div>
+                  : subjects.length ? <div className="mv-empty"><h3>No match</h3><p>No subject has that code. Pick another code or clear the filter.</p></div>
+                    : <div className="mv-empty"><h3>Coming soon</h3><p>{PATHWAYS.find((item) => item.id === pathway)?.title} papers are being added. Check back shortly.</p></div>}
+              </section>
+            </>}
   </div>
 }
 
 const GROUP_STEP = 4
-export function SubjectPapers({ subjectKey, member, onBack, onOpen, onDownload }) {
+// One subject's papers, grouped by exam session (newest first), with year and "with solutions" filters.
+function SubjectPaperList({ subject, member, onOpen, onDownload }) {
   const library = useLibrary()
-  const sets = useMemo(() => setsOf(library.papers, subjectKey), [library.papers, subjectKey])
+  const sets = useMemo(() => setsOf(library.papers, subject.key), [library.papers, subject.key])
   const [year, setYear] = useState('')
   const [solutionsOnly, setSolutionsOnly] = useState(false)
   const [limit, setLimit] = useState(GROUP_STEP)
   const sentinel = useRef(null)
   const years = useMemo(() => [...new Set(sets.map((set) => set.year).filter(Boolean))].sort((first, second) => second - first), [sets])
   const groups = useMemo(() => groupPapers(sets.filter((set) => (!year || String(set.year) === year) && (!solutionsOnly || set.solvedQuestionPaper))), [sets, year, solutionsOnly])
-  const first = sets[0]
 
   // Older sessions load as the student scrolls, so long subjects stay quick.
   useEffect(() => {
@@ -119,16 +162,13 @@ export function SubjectPapers({ subjectKey, member, onBack, onOpen, onDownload }
   }, [groups.length, limit])
   const pick = (value) => { setYear(value); setLimit(GROUP_STEP) }
 
-  return <div className="mp-screen">
-    <header className="mp-bar">
-      <button type="button" className="mv-icon" onClick={onBack} aria-label="Back to subjects"><ArrowLeft size={22} /></button>
-      <div><h1>{first?.subjectLabel || 'Papers'}</h1><p>{[first?.subjectCode, `${sets.length} ${sets.length === 1 ? 'paper' : 'papers'}`].filter(Boolean).join(' · ')}</p></div>
-    </header>
+  return <>
+    <p className="mp-summary"><b>{subject.label}{subject.code ? ` ${subject.code}` : ''}</b> · {sets.length} {sets.length === 1 ? 'paper' : 'papers'}{subject.solutions ? ` · ${subject.solutions} with solutions` : ''}</p>
     <div className="mp-filters">
-      <div className="mp-chips" role="group" aria-label="Year">
+      {years.length > 1 && <div className="mp-chips" role="group" aria-label="Year">
         <button type="button" className={!year ? 'active' : ''} aria-pressed={!year} onClick={() => pick('')}>All years</button>
         {years.map((item) => <button key={item} type="button" className={year === String(item) ? 'active' : ''} aria-pressed={year === String(item)} onClick={() => pick(String(item))}>{item}</button>)}
-      </div>
+      </div>}
       {sets.some((set) => set.solvedQuestionPaper) && <button type="button" className={solutionsOnly ? 'mp-toggle active' : 'mp-toggle'} aria-pressed={solutionsOnly} onClick={() => { setSolutionsOnly(!solutionsOnly); setLimit(GROUP_STEP) }}><Lightbulb size={15} /> With solutions</button>}
     </div>
     {groups.length ? groups.slice(0, limit).map((group) => <section className="mp-section" key={group.key}>
@@ -136,5 +176,5 @@ export function SubjectPapers({ subjectKey, member, onBack, onOpen, onDownload }
       <div className="mp-grid">{group.papers.map((set) => <PaperCard key={set.id} set={set} member={member} onOpen={onOpen} onDownload={onDownload} />)}</div>
     </section>) : <div className="mv-empty"><h3>No papers here</h3><p>Try another year{solutionsOnly ? ' or switch off “With solutions”' : ''}.</p></div>}
     {limit < groups.length && <div ref={sentinel} className="mp-more"><span className="mv-spinner mv-spinner-small" /></div>}
-  </div>
+  </>
 }

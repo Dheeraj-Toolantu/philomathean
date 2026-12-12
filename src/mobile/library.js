@@ -64,3 +64,6 @@ export const subjectsOf = (papers, pathway) => {
 
 // Paper sets (question paper + its mark scheme + its solution) for one subject.
 export const setsOf = (papers, subjectKey) => pairPapers(papers.filter((paper) => paper.subjectKey === subjectKey && APP_KINDS.has(paper.kind)))
+
+// Subject and Code dropdowns on the Papers screen: nothing chosen.
+export const EMPTY_FILTER = { subject: '', code: '' }
