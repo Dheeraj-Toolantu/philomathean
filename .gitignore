@@ -30,3 +30,6 @@ dist-ssr
 
 # Bulk past-paper upload reports
 past-paper-upload-report*.csv
+
+# Phone & tablet app build (Capacitor copies it into android/ and ios/)
+dist-mobile

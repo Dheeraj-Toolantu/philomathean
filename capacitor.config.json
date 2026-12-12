@@ -1,0 +1,12 @@
+{
+  "appId": "in.philomathean.pastpapers",
+  "appName": "Philomathean Papers",
+  "webDir": "dist-mobile",
+  "backgroundColor": "#1e3989",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never", "backgroundColor": "#f4f6fb" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "launchAutoHide": true, "backgroundColor": "#1e3989", "showSpinner": false },
+    "StatusBar": { "overlaysWebView": false, "style": "DARK", "backgroundColor": "#1e3989" }
+  }
+}

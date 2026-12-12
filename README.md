@@ -62,3 +62,49 @@ Students sign up at `/login` with email and password, Google or Facebook and lan
 - **Facebook setup**: create an app at [developers.facebook.com](https://developers.facebook.com) and add the **Facebook Login** product. Paste its App ID and App secret into Firebase's Facebook provider. Copy the OAuth redirect URI that Firebase shows (`https://philomathean-a2c93.firebaseapp.com/__/auth/handler`) into Facebook Login → Settings → Valid OAuth Redirect URIs. Switch the app to **Live** mode so students other than the app's admins can sign in.
 - **One account per email**: if a student signs in with Facebook using an email that already has an account (password or Google), the login page asks them to log in the original way once. Facebook is then linked to that account, so either method signs them in from then on. Then run `firebase deploy --only firestore:rules,storage` to deploy the updated rules.
 - **Note**: practice questions are bundled with the website, so Gold controls access in the app but does not hide question content. To protect paid questions, store them in Firestore behind rules.
+
+## Phone & tablet app (past papers)
+
+The past papers section for students is an **Android and iOS app only**. It runs on phones and tablets and is not on the website or on desktops:
+
+- The website build (`npm run build` → `dist`) never includes it. The app is built separately (`npm run mobile:build` → `dist-mobile`), and Capacitor packages that build into the native projects in `android/` and `ios/`.
+- Inside the app, Chromebooks running the Android app and Macs running the iPad app are refused. The iOS project also turns off "Designed for iPad" on Mac and on Vision Pro. In Play Console, leave ChromeOS devices out of the device catalogue too.
+
+What students get (code in `src/mobile`):
+
+- **Log in** with their student account (email or login ID and password), or create one. Teacher and admin accounts are turned away.
+- **Papers**: choose an exam board (IGCSE, AS & A Level, IBDP, MYP, SAT / ACT) and a subject, then filter by year or "With solutions", or search by code or year (e.g. `0625/22 2023`). Every paper card has one-tap buttons for its **question paper**, **mark scheme** and **solution**.
+- **Viewer**: a built-in PDF reader (PDF.js) with pinch and double-tap zoom. It only draws the pages near the screen, so even 200-page PDFs open quickly. Tabs at the top switch between the question paper, its mark scheme and its solution.
+- **Download**: save any document for offline use (the **Saved** tab), or use **Save to phone / share** to send a copy to Files, Google Drive, WhatsApp and so on.
+- **Solutions are for Gold members**, just as on the website: the links come from `memberPaperLinks`, which Firestore lets only active Gold students read. Free students can tap **Ask for Gold** in the Account tab, and an admin activates it under Admin → Students.
+- **Speed**: the paper list is kept on the device and opens instantly, then refreshes in the background. Recently opened PDFs are cached, and PDFs are downloaded by the phone itself (no bucket CORS needed).
+
+No Firestore or Storage rule changes are needed.
+
+### Develop
+
+Capacitor's command-line tools need **Node 24+**.
+
+```bash
+npm run mobile:dev        # the app in a browser at http://localhost:5173 (use the browser's phone/tablet device mode)
+npm run mobile:sync       # build the app and copy it into android/ and ios/
+npm run android:open      # open in Android Studio → Run on a phone, tablet or emulator
+npm run ios:open          # open in Xcode (on a Mac) → Run on an iPhone, iPad or simulator
+```
+
+In the browser preview, PDFs only open if the Storage bucket allows CORS from localhost. On a real device they always open.
+
+### Build and publish
+
+- **GitHub Actions → "Mobile apps"** runs on every change to the app. It produces:
+  - a debug **APK** you can install on any Android phone or tablet for testing;
+  - an iOS Simulator build, which confirms the iOS app compiles.
+- **Google Play**: create an upload keystore once:
+
+  ```bash
+  keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+  ```
+
+  Then add it as repository secrets: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. The workflow then also builds a signed release APK and the `.aab` to upload to Play Console. The application ID is `in.philomathean.pastpapers`.
+- **App Store**: on a Mac, run `npm run mobile:sync && npm run ios:open`, choose your Apple Developer team under *Signing & Capabilities*, then go to *Product → Archive → Distribute App* (TestFlight / App Store). The bundle ID is `in.philomathean.pastpapers`. In App Store Connect, untick Mac and Vision Pro availability.
+- **Icons and splash screens** come from `assets/`. To regenerate them, run `npx @capacitor/assets generate`.
