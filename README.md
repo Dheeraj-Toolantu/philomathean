@@ -109,3 +109,32 @@ In the browser preview, PDFs only open if the Storage bucket allows CORS from lo
   Then add it as repository secrets: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. The workflow then also builds a signed release APK and the `.aab` to upload to Play Console. The application ID is `in.philomathean.pastpapers`.
 - **App Store**: on a Mac, run `npm run mobile:sync && npm run ios:open`, choose your Apple Developer team under *Signing & Capabilities*, then go to *Product → Archive → Distribute App* (TestFlight / App Store). The bundle ID is `in.philomathean.pastpapers`. In App Store Connect, untick Mac and Vision Pro availability.
 - **Icons and splash screens** come from `assets/`. To regenerate them, run `npx @capacitor/assets generate`.
+
+### Announcements & notifications
+
+Admins can send **announcements, updates and offers / ads** to the app from **Admin → App announcements**:
+
+- **Writing one:** choose its type, a title, the message, and optionally a picture and a button with a link (for example "Enrol now" → WhatsApp). Then pick who sees it: **everyone**, **free students & visitors**, or **Gold members**.
+- **Delivery options:**
+  - **Show in the app**: it appears in the app's **Updates** inbox (the bell on the Papers screen, with an unread count). Untick it to keep a draft.
+  - **Pop up when the app opens**: for important news. Each student sees the pop-up once.
+  - **Send a phone notification**: reaches phones and tablets that allowed notifications, even when the app is closed. Tapping the notification opens the announcement.
+  - **Show until**: the announcement disappears from the app after that day.
+- **Results:** the list shows each announcement's status and how many devices its notification reached.
+
+The inbox and pop-ups work as soon as the new Firestore and Storage rules and the index are deployed. The website deploy on `main` deploys them, and so does the "Deploy Cloud Functions" workflow.
+
+**Phone notifications need four one-time steps:**
+
+1. **Firebase console → Project settings → Your apps:**
+   - add an **Android** app with package `in.philomathean.pastpapers` and download `google-services.json`;
+   - add an **iOS** app with bundle ID `in.philomathean.pastpapers` and download `GoogleService-Info.plist`.
+
+   Either commit them as `android/app/google-services.json` and `ios/App/App/GoogleService-Info.plist`, or paste their contents into the repository secrets `GOOGLE_SERVICES_JSON` and `GOOGLE_SERVICE_INFO_PLIST`. Without them, the apps still build and work, just without phone notifications.
+2. **iOS only:**
+   - In the Apple Developer account, create an **APNs key** (.p8). Upload it in Firebase console → Project settings → **Cloud Messaging** → Apple app configuration.
+   - In Xcode, the app's *Signing & Capabilities* must include **Push Notifications**. The project already has the entitlement.
+3. **Deploy the `sendAnnouncementPush` Cloud Function:** run **Actions → Deploy Cloud Functions**, or `firebase deploy --only functions`. Cloud Functions need the Firebase **Blaze** plan. The deploy also needs the `FIREBASE_SERVICE_ACCOUNT` service account to have the Cloud Functions Admin, Service Account User and Artifact Registry Administrator roles.
+4. **Rebuild the apps.** On first launch, the app asks once for permission to send notifications.
+
+Data: announcements are stored in `announcements/{id}` (published ones are public), pictures in Storage under `announcement-images/`, and registered phones in `pushDevices/{token}` (only admins can read them). Tokens of uninstalled apps are removed automatically when a send fails for them.

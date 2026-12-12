@@ -10,6 +10,9 @@ import SavedTab from './SavedTab'
 import AccountTab from './AccountTab'
 import DownloadSheet from './DownloadSheet'
 import SignIn, { StudentsOnly } from './SignIn'
+import Inbox, { AnnouncementPopup } from './Inbox'
+import { useAnnouncements } from './announcements'
+import { startPush, updatePushProfile } from './push'
 
 // The PDF viewer (with PDF.js) loads on first use, so the app opens fast.
 const Viewer = lazy(() => import('./Viewer'))
@@ -38,6 +41,9 @@ export default function MobileApp() {
   const filtered = Boolean(filter.subject || filter.code)
   const [viewing, setViewing] = useState(null)
   const [sheet, setSheet] = useState(null)
+  // Announcements inbox: null when closed, otherwise { highlight } (the announcement a notification was tapped for).
+  const [inbox, setInbox] = useState(null)
+  const announcements = useAnnouncements(member)
   const main = useRef(null)
   const setPathway = (value) => { setPathwayState(value); localStorage.setItem(PATHWAY_KEY, value); setFilter(EMPTY_FILTER) }
 
@@ -81,6 +87,7 @@ export default function MobileApp() {
   const back = useRef(() => false)
   useEffect(() => { back.current = () => {
     if (login) { closeLogin(); return true }
+    if (inbox) { setInbox(null); return true }
     if (viewing) { setViewing(null); return true }
     if (sheet) { setSheet(null); return true }
     if (tab === 'papers' && filtered) { setFilter(EMPTY_FILTER); return true }
@@ -93,6 +100,9 @@ export default function MobileApp() {
     return () => { handle.then((listener) => listener.remove()) }
   }, [])
   useEffect(() => { main.current?.scrollTo(0, 0) }, [tab, filter])
+  // Phone notifications: ask once, keep this device's free / Gold audience current, open the inbox when one is tapped.
+  useEffect(() => { startPush((id) => { setViewing(null); setInbox({ highlight: id }) }) }, [])
+  useEffect(() => { if (session.status !== 'loading') updatePushProfile({ member, uid: signedIn ? session.user.uid : null }) }, [session.status, member, signedIn, session.user])
   // Warm up the viewer in the background so the first paper opens without waiting for it.
   useEffect(() => { const timer = setTimeout(() => import('./Viewer'), 1200); return () => clearTimeout(timer) }, [])
 
@@ -106,7 +116,7 @@ export default function MobileApp() {
       </button>)}
     </nav>
     <main className="m-main" ref={main}>
-      {tab === 'papers' && <PapersHome pathway={pathway} setPathway={setPathway} filter={filter} setFilter={setFilter} member={member} onOpen={open} onDownload={openDownloads} onOpenRecent={openStored} firstName={firstName} />}
+      {tab === 'papers' && <PapersHome pathway={pathway} setPathway={setPathway} filter={filter} setFilter={setFilter} member={member} onOpen={open} onDownload={openDownloads} onOpenRecent={openStored} firstName={firstName} unread={announcements.unread} onOpenInbox={() => setInbox({ highlight: '' })} />}
       {tab === 'saved' && (signedIn ? <SavedTab member={member} onOpen={openStored} />
         : <div className="mp-screen"><header className="mp-top"><h1>Saved</h1></header><div className="mv-empty">
           <span className="mv-empty-icon"><Download size={28} /></span>
@@ -118,6 +128,8 @@ export default function MobileApp() {
     </main>
     {sheet && <DownloadSheet set={sheet} member={member} onClose={() => setSheet(null)} />}
     {viewing && <Suspense fallback={viewerFallback}><Viewer key={viewing.paper.id} set={viewing.set} initial={viewing.paper} member={member} requireLogin={requireLogin} onClose={() => setViewing(null)} /></Suspense>}
+    {inbox && announcements.items && <Inbox items={announcements.items} read={announcements.read} highlightId={inbox.highlight} onClose={() => setInbox(null)} />}
+    {announcements.popup && !viewing && !inbox && !login && !sheet && <AnnouncementPopup key={announcements.popup.id} item={announcements.popup} onShowAll={() => setInbox({ highlight: '' })} />}
     {login && <div className="ms-login-overlay"><LoginScreen staffEmail={staff ? session.user.email : ''} reason={login.reason} onClose={closeLogin} /></div>}
   </div>
 }

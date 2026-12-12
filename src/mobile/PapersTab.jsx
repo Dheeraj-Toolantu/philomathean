@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, Clock, Download, FileCheck2, FileText, Lightbulb, Lock, Search, X } from 'lucide-react'
+import { Bell, ChevronDown, ChevronRight, Clock, Download, FileCheck2, FileText, Lightbulb, Lock, Search, X } from 'lucide-react'
 import { filterPapers, groupPapers, pairPapers, PATHWAYS, SESSION_LABELS } from '../components/site/paperInfo'
 import { DOCS, EMPTY_FILTER, setsOf, subjectsOf, useLibrary } from './library'
 import { canOpen } from './files'
@@ -67,7 +67,7 @@ function Dropdown({ label, value, onChange, children }) {
 
 // Papers screen. Two dropdowns, Subject and Code, filter it: subjects that match are listed, and once the
 // choice comes down to one subject its papers appear right here.
-export function PapersHome({ pathway, setPathway, filter, setFilter, member, onOpen, onDownload, onOpenRecent, firstName }) {
+export function PapersHome({ pathway, setPathway, filter, setFilter, member, onOpen, onDownload, onOpenRecent, firstName, unread = 0, onOpenInbox }) {
   const library = useLibrary()
   const recent = useRecent()
   const [query, setQuery] = useState('')
@@ -95,7 +95,12 @@ export function PapersHome({ pathway, setPathway, filter, setFilter, member, onO
   return <div className="mp-screen">
     <header className="mp-top">
       {firstName && <p className="mp-hello">Hi {firstName} 👋</p>}
-      <h1>Past papers</h1>
+      <div className="mp-title-row">
+        <h1>Past papers</h1>
+        <button type="button" className="mv-icon mp-bell" onClick={onOpenInbox} aria-label={unread ? `Updates, ${unread} new` : 'Updates'}>
+          <Bell size={23} />{unread > 0 && <span className="mp-badge">{unread > 9 ? '9+' : unread}</span>}
+        </button>
+      </div>
       <div className="mp-pathways" role="tablist" aria-label="Exam board">
         {PATHWAYS.map((item) => <button key={item.id} type="button" role="tab" aria-selected={item.id === pathway} className={item.id === pathway ? 'active' : ''} onClick={() => setPathway(item.id)}>
           {item.title}{counts[item.id] ? <small>{counts[item.id].toLocaleString('en-IN')}</small> : null}

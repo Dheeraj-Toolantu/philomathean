@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -7,6 +8,8 @@ import react from '@vitejs/plugin-react'
 export default defineConfig(({ mode }) => mode === 'mobile'
   ? {
     plugins: [react()],
+    // Phone notifications on Android need Firebase's google-services.json; without it the app must not register for them.
+    define: { 'import.meta.env.VITE_PUSH_ANDROID': JSON.stringify(existsSync('android/app/google-services.json') ? 'true' : '') },
     root: 'mobile',
     base: './',
     publicDir: 'public',
