@@ -4,7 +4,7 @@
 # needs to run when expo-app/ itself changes.
 #
 # Needs the repository secret EXPO_TOKEN: an access token from expo.dev → Account settings → Access tokens.
-# Each run publishes an update on the "preview" branch and posts its Expo Go link on the "expo-go" pre-release.
+# Each run publishes an update on the "preview" branch, which the fixed Expo Go link below always opens.
 name: Expo app
 
 on:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write   # to post the Expo Go link on the "expo-go" pre-release
+  contents: read
 
 jobs:
   publish:
@@ -48,31 +48,11 @@ jobs:
           fi
       - if: steps.token.outputs.ok == 'true'
         run: npm ci
-      # Creates the Expo project on the token's account the first time, and links to it on later runs.
-      - if: steps.token.outputs.ok == 'true'
-        run: npx --yes eas-cli@28 init --non-interactive --force
+      # The project is @dh90vishwa/philomathean-papers (its ID is in app.json); the "preview" channel serves the
+      # "preview" branch, so this fixed link always opens the latest update in Expo Go:
+      #   exp://u.expo.dev/6510695b-cc35-4701-9086-fbd96eedd0e4?runtime-version=1.0.0&channel-name=preview
       - name: Publish the update
         if: steps.token.outputs.ok == 'true'
-        run: |
-          npx --yes eas-cli@28 update --branch preview --message "${GITHUB_SHA::7} ${GITHUB_REF_NAME}" --non-interactive --json > update.json
-          cat update.json
-      - name: Post the Expo Go link
-        if: steps.token.outputs.ok == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          GROUP=$(node -e "const u=require('./update.json');console.log((Array.isArray(u)?u:[u])[0].group)")
-          OWNER=$(npx --yes eas-cli@28 whoami | head -1)
-          LINK="exp://u.expo.dev/update/$GROUP"
-          PAGE="https://expo.dev/accounts/$OWNER/projects/philomathean-papers/updates/$GROUP"
-          npx --yes qrcode@1 -o ../expo-go-qr.png "$LINK"
-          {
-            echo "### Open the app in Expo Go"
-            echo "1. Install **Expo Go** from the App Store and sign in with the Expo account that owns the token."
-            echo "2. On the iPhone or iPad, open: $LINK"
-            echo "   (or scan the QR code on $PAGE with the Camera app)"
-          } | tee -a "$GITHUB_STEP_SUMMARY" > ../notes.md
-          cd ..
-          gh release delete expo-go --cleanup-tag --yes || true
-          gh release create expo-go expo-go-qr.png --prerelease --target "$GITHUB_SHA" \
-            --title "Past Papers app for iPhone & iPad (Expo Go)" --notes-file notes.md
+          CI: 1
+        run: npx --yes eas-cli@28 update --branch preview --environment preview --message "${GITHUB_SHA::7} ${GITHUB_REF_NAME}" --non-interactive

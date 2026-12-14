@@ -89,9 +89,12 @@ No Firestore or Storage rule changes are needed.
 The app itself is served by Firebase Hosting at `/app/` (`npm run build` builds it into `dist/app`); opened in an ordinary
 browser that page only says "Available on phones and tablets only".
 
-- **Expo Go (free, no Apple account):** add the repository secret `EXPO_TOKEN` (expo.dev → Account settings → Access
-  tokens) and run the **Expo app** workflow. It publishes an update and posts its Expo Go link and QR code on the
-  `expo-go` pre-release. On the iPhone or iPad install **Expo Go**, sign in with the same Expo account and open the link.
+- **Expo Go (free, no Apple account):** the app is the Expo project `@dh90vishwa/philomathean-papers`. On the iPhone or
+  iPad install **Expo Go**, sign in as dh90vishwa and open
+  `exp://u.expo.dev/6510695b-cc35-4701-9086-fbd96eedd0e4?runtime-version=1.0.0&channel-name=preview` (it always opens
+  the latest update). Changes to `src/mobile` need no Expo publish: they reach the app when the website deploys. To
+  publish a change to `expo-app/`, add the repository secret `EXPO_TOKEN` (expo.dev → Account settings → Access
+  tokens) for the **Expo app** workflow, or run `cd expo-app && CI=1 npx eas-cli update --branch preview --environment preview`.
 - **Locally:** `cd expo-app && npm install && npx expo start`, then scan the QR code with the iPhone's camera.
 - **A real installable app / App Store:** `cd expo-app && npx eas-cli build -p ios --profile preview` (needs a paid
   Apple Developer account). Phone notifications are not wired up in the Expo app yet.
