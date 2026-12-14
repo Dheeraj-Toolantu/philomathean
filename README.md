@@ -82,6 +82,20 @@ What students get (code in `src/mobile`):
 
 No Firestore or Storage rule changes are needed.
 
+### iPhone & iPad with Expo (no Mac needed)
+
+`expo-app/` is a small Expo app that shows the same past-papers app in a WebView and does the native work for it
+(downloading PDFs into the app's storage, reading them back, the share sheet) over a bridge (`src/mobile/expoBridge.js`).
+The app itself is served by Firebase Hosting at `/app/` (`npm run build` builds it into `dist/app`); opened in an ordinary
+browser that page only says "Available on phones and tablets only".
+
+- **Expo Go (free, no Apple account):** add the repository secret `EXPO_TOKEN` (expo.dev → Account settings → Access
+  tokens) and run the **Expo app** workflow. It publishes an update and posts its Expo Go link and QR code on the
+  `expo-go` pre-release. On the iPhone or iPad install **Expo Go**, sign in with the same Expo account and open the link.
+- **Locally:** `cd expo-app && npm install && npx expo start`, then scan the QR code with the iPhone's camera.
+- **A real installable app / App Store:** `cd expo-app && npx eas-cli build -p ios --profile preview` (needs a paid
+  Apple Developer account). Phone notifications are not wired up in the Expo app yet.
+
 ### Develop
 
 Capacitor's command-line tools need **Node 24+**.

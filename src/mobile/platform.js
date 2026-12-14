@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { expoPlatform, isExpoApp } from './expoBridge'
 
 // The past-papers section lives only in the Android and iOS apps on phones and tablets.
 // - The website never builds or serves it (see vite.config.js, mode "mobile").
@@ -8,7 +9,10 @@ import { Capacitor } from '@capacitor/core'
 const userAgent = typeof navigator === 'object' ? navigator.userAgent : ''
 const desktopClass = /CrOS/.test(userAgent) || (/Macintosh/.test(userAgent) && (navigator.maxTouchPoints || 0) < 2)
 
-export const isNativeApp = Capacitor.isNativePlatform()
-export const platform = Capacitor.getPlatform() // 'android' | 'ios' | 'web'
+// The Capacitor app (android/, ios/) or the Expo app (expo-app/, which shows the hosted build in a WebView).
+export const isCapacitorApp = Capacitor.isNativePlatform()
+export { isExpoApp }
+export const isNativeApp = isCapacitorApp || isExpoApp
+export const platform = isExpoApp ? expoPlatform : Capacitor.getPlatform() // 'android' | 'ios' | 'web'
 export const devPreview = Boolean(import.meta.env.DEV)
 export const allowedDevice = devPreview || (isNativeApp && !desktopClass)

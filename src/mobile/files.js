@@ -4,7 +4,8 @@ import { FileTransfer } from '@capacitor/file-transfer'
 import { Share } from '@capacitor/share'
 import { loadMemberPdf } from '../firebase/storage'
 import { getItem, removeItem, setItem } from './store'
-import { isNativeApp } from './platform'
+import { base64ToBytes, callNative } from './expoBridge'
+import { isExpoApp, isNativeApp } from './platform'
 
 // PDFs are fetched by the phone itself (native HTTP), so Storage needs no CORS setup, and kept in the app's private
 // storage: "Saved" papers in Data (kept until the student removes them, readable offline) and recently opened papers
@@ -41,10 +42,22 @@ const describe = (paper, set, size) => ({
 })
 
 // ---------- download helpers ----------
+// In the Expo app the same steps are done by expo-app/ over the WebView bridge (Directory.Data / Directory.Cache are
+// passed along as names and mapped to the app's document and cache folders there).
 const fileExists = async (path, directory) => {
+  if (isExpoApp) return callNative('exists', { path, directory })
   try { await Filesystem.stat({ path, directory }); return true } catch { return false }
 }
+const fileSize = async (path, directory) => (isExpoApp ? callNative('size', { path, directory }) : (await Filesystem.stat({ path, directory })).size)
+const copyFile = async (from, directory, to, toDirectory) => {
+  if (isExpoApp) return callNative('copy', { from, directory, to, toDirectory })
+  await Filesystem.mkdir({ path: to.split('/')[0], directory: toDirectory, recursive: true }).catch(() => {})
+  return Filesystem.copy({ from, directory, to, toDirectory })
+}
+const deleteFile = (path, directory) => (isExpoApp ? callNative('delete', { path, directory }) : Filesystem.deleteFile({ path, directory }))
+const deleteFolder = (path, directory) => (isExpoApp ? callNative('delete', { path, directory }) : Filesystem.rmdir({ path, directory, recursive: true }))
 const nativeDownload = async (url, path, directory, onProgress) => {
+  if (isExpoApp) return callNative('download', { url, path, directory }, onProgress)
   const { uri } = await Filesystem.getUri({ path, directory })
   await Filesystem.mkdir({ path: path.split('/')[0], directory, recursive: true }).catch(() => {})
   const listener = onProgress ? await FileTransfer.addListener('progress', (status) => {
@@ -55,6 +68,7 @@ const nativeDownload = async (url, path, directory, onProgress) => {
   return (await Filesystem.stat({ path, directory })).size
 }
 const readNative = async (path, directory) => {
+  if (isExpoApp) return base64ToBytes(await callNative('read', { path, directory }))
   const { uri } = await Filesystem.getUri({ path, directory })
   const response = await fetch(Capacitor.convertFileSrc(uri))
   if (!response.ok) throw new Error('read failed')
@@ -70,7 +84,7 @@ const webFetch = async (url) => {
 const trimCache = async (keepId) => {
   const recent = ((await getItem(RECENT)) || []).filter((id) => id !== keepId)
   const next = [keepId, ...recent]
-  for (const id of next.slice(MAX_CACHED)) await Filesystem.deleteFile({ path: `view/${id}.pdf`, directory: Directory.Cache }).catch(() => {})
+  for (const id of next.slice(MAX_CACHED)) await deleteFile(`view/${id}.pdf`, Directory.Cache).catch(() => {})
   await setItem(RECENT, next.slice(0, MAX_CACHED))
 }
 
@@ -96,9 +110,8 @@ export const savePaper = async (paper, set, member, onProgress) => {
     await setItem(`file:${fileId(paper)}`, data)
     size = data.byteLength
   } else if (await fileExists(cachePath(paper), Directory.Cache)) {
-    await Filesystem.mkdir({ path: 'saved', directory: Directory.Data, recursive: true }).catch(() => {})
-    await Filesystem.copy({ from: cachePath(paper), directory: Directory.Cache, to: savedPath(paper), toDirectory: Directory.Data })
-    size = (await Filesystem.stat({ path: savedPath(paper), directory: Directory.Data })).size
+    await copyFile(cachePath(paper), Directory.Cache, savedPath(paper), Directory.Data)
+    size = await fileSize(savedPath(paper), Directory.Data)
   } else {
     size = await nativeDownload(await linkFor(paper, member), savedPath(paper), Directory.Data, onProgress)
   }
@@ -108,13 +121,13 @@ export const savePaper = async (paper, set, member, onProgress) => {
 export const removeSaved = async (id) => {
   const list = { ...(await loadSaved()) }
   delete list[id]
-  if (isNativeApp) await Filesystem.deleteFile({ path: `saved/${id}.pdf`, directory: Directory.Data }).catch(() => {})
+  if (isNativeApp) await deleteFile(`saved/${id}.pdf`, Directory.Data).catch(() => {})
   else await removeItem(`file:${id}`)
   await writeSaved(list)
 }
 
 export const removeAllSaved = async () => {
-  if (isNativeApp) await Filesystem.rmdir({ path: 'saved', directory: Directory.Data, recursive: true }).catch(() => {})
+  if (isNativeApp) await deleteFolder('saved', Directory.Data).catch(() => {})
   else for (const id of Object.keys(await loadSaved())) await removeItem(`file:${id}`)
   await writeSaved({})
 }
@@ -125,8 +138,8 @@ export const exportPaper = async (paper, set, member) => {
   const list = await loadSaved()
   if (!list[fileId(paper)]) await savePaper(paper, set, member)
   const name = `${[paper.subjectLabel, (set?.code || paper.code || '').replace('/', '-'), paper.session, paper.year, describeKind(paper.kind)].filter(Boolean).join(' ')}.pdf`.replace(/[\\/:*?"<>|]+/g, '-')
-  await Filesystem.mkdir({ path: 'share', directory: Directory.Cache, recursive: true }).catch(() => {})
-  await Filesystem.copy({ from: savedPath(paper), directory: Directory.Data, to: `share/${name}`, toDirectory: Directory.Cache })
+  if (isExpoApp) { await callNative('share', { path: savedPath(paper), directory: Directory.Data, name }); return true }
+  await copyFile(savedPath(paper), Directory.Data, `share/${name}`, Directory.Cache)
   const { uri } = await Filesystem.getUri({ path: `share/${name}`, directory: Directory.Cache })
   await Share.share({ title: name, files: [uri], dialogTitle: 'Save or send this paper' })
   return true

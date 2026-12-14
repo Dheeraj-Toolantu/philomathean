@@ -4,7 +4,7 @@ import { BookOpen, Download, LogIn, UserRound } from 'lucide-react'
 import { PATHWAYS } from '../components/site/paperInfo'
 import { EMPTY_FILTER, setsOf, useLibrary } from './library'
 import { useAccount } from './hooks'
-import { isNativeApp } from './platform'
+import { isCapacitorApp } from './platform'
 import { PapersHome } from './PapersTab'
 import SavedTab from './SavedTab'
 import AccountTab from './AccountTab'
@@ -95,7 +95,7 @@ export default function MobileApp() {
     return false
   } })
   useEffect(() => {
-    if (!isNativeApp) return undefined
+    if (!isCapacitorApp) return undefined
     const handle = NativeApp.addListener('backButton', () => { if (!back.current()) NativeApp.minimizeApp() })
     return () => { handle.then((listener) => listener.remove()) }
   }, [])

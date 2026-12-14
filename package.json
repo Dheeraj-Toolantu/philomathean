@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --mode expo",
     "lint": "eslint .",
     "test": "node --test \"tests/integration/*.test.js\"",
     "preview": "vite preview",
@@ -13,7 +13,8 @@
     "mobile:build": "vite build --mode mobile",
     "mobile:sync": "npm run mobile:build && cap sync",
     "android:open": "cap open android",
-    "ios:open": "cap open ios"
+    "ios:open": "cap open ios",
+    "expo:start": "cd expo-app && npx expo start"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

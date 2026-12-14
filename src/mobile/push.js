@@ -1,13 +1,14 @@
 import { PushNotifications } from '@capacitor/push-notifications'
 import { registerPushDevice } from '../firebase/announcements'
-import { isNativeApp, platform } from './platform'
+import { isCapacitorApp, platform } from './platform'
 
 // Phone notifications for announcements (sent from the admin panel through Firebase Cloud Messaging).
 // Android needs android/app/google-services.json at build time (vite.config.js turns this on only then, because
 // registering without it would stop the app). iOS needs GoogleService-Info.plist; without it iOS hands back a raw APNs
 // token, which Firebase can't use, so it isn't registered.
 const androidReady = import.meta.env.VITE_PUSH_ANDROID === 'true'
-export const pushSupported = isNativeApp && (platform === 'ios' || (platform === 'android' && androidReady))
+// The Expo app (expo-app/) has no phone notifications yet: Expo Go can't receive Firebase pushes.
+export const pushSupported = isCapacitorApp && (platform === 'ios' || (platform === 'android' && androidReady))
 const ASKED_KEY = 'push-asked'
 const isRawApnsToken = (token) => /^[0-9a-f]{64}$/i.test(token)
 

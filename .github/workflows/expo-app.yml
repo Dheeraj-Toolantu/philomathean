@@ -1,0 +1,78 @@
+# Publishes the Expo app (expo-app/) to Expo so it opens on an iPhone or iPad in Expo Go, with no Mac and no Apple
+# developer account. The app shows the phone & tablet app that Firebase Hosting serves at /app/ (deployed with the
+# website by firebase-deploy.yml), so changes to src/mobile reach it when the website deploys; this workflow only
+# needs to run when expo-app/ itself changes.
+#
+# Needs the repository secret EXPO_TOKEN: an access token from expo.dev → Account settings → Access tokens.
+# Each run publishes an update on the "preview" branch and posts its Expo Go link on the "expo-go" pre-release.
+name: Expo app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'expo-app/**'
+      - '.github/workflows/expo-app.yml'
+
+concurrency:
+  group: expo-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write   # to post the Expo Go link on the "expo-go" pre-release
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: expo-app
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: expo-app/package-lock.json
+      - name: Check for the Expo token
+        id: token
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning title=No EXPO_TOKEN::Add the EXPO_TOKEN repository secret (expo.dev → Account settings → Access tokens) to publish the app to Expo."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.token.outputs.ok == 'true'
+        run: npm ci
+      # Creates the Expo project on the token's account the first time, and links to it on later runs.
+      - if: steps.token.outputs.ok == 'true'
+        run: npx --yes eas-cli@28 init --non-interactive --force
+      - name: Publish the update
+        if: steps.token.outputs.ok == 'true'
+        run: |
+          npx --yes eas-cli@28 update --branch preview --message "${GITHUB_SHA::7} ${GITHUB_REF_NAME}" --non-interactive --json > update.json
+          cat update.json
+      - name: Post the Expo Go link
+        if: steps.token.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          GROUP=$(node -e "const u=require('./update.json');console.log((Array.isArray(u)?u:[u])[0].group)")
+          OWNER=$(npx --yes eas-cli@28 whoami | head -1)
+          LINK="exp://u.expo.dev/update/$GROUP"
+          PAGE="https://expo.dev/accounts/$OWNER/projects/philomathean-papers/updates/$GROUP"
+          npx --yes qrcode@1 -o ../expo-go-qr.png "$LINK"
+          {
+            echo "### Open the app in Expo Go"
+            echo "1. Install **Expo Go** from the App Store and sign in with the Expo account that owns the token."
+            echo "2. On the iPhone or iPad, open: $LINK"
+            echo "   (or scan the QR code on $PAGE with the Camera app)"
+          } | tee -a "$GITHUB_STEP_SUMMARY" > ../notes.md
+          cd ..
+          gh release delete expo-go --cleanup-tag --yes || true
+          gh release create expo-go expo-go-qr.png --prerelease --target "$GITHUB_SHA" \
+            --title "Past Papers app for iPhone & iPad (Expo Go)" --notes-file notes.md
