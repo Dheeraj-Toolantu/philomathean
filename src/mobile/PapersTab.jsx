@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Bell, ChevronDown, ChevronRight, Clock, Download, FileCheck2, FileText, Lightbulb, Lock, Search, X } from 'lucide-react'
+import { Bell, ChevronDown, ChevronRight, Clock, Download, FileCheck2, FileText, Layers, Lightbulb, Lock, Search, X } from 'lucide-react'
 import { filterPapers, groupPapers, levelLabel, LEVELS, pairPapers, PATHWAYS, SESSION_LABELS } from '../components/site/paperInfo'
 import { DOCS, EMPTY_FILTER, setsOf, subjectsOf, useLibrary } from './library'
 import { canOpen } from './files'
@@ -181,15 +181,16 @@ function SubjectPaperList({ subject, member, onOpen, onDownload }) {
   return <>
     <p className="mp-summary"><b>{subject.label}{subject.code ? ` ${subject.code}` : ''}</b> · {sets.length} {sets.length === 1 ? 'paper' : 'papers'}{subject.solutions ? ` · ${subject.solutions} with solutions` : ''}</p>
     <div className="mp-filters">
-      {levels.length > 1 && <div className="mp-chips mp-levels" role="group" aria-label="Core or Extended">
-        <button type="button" className={!level ? 'active' : ''} aria-pressed={!level} onClick={() => pickLevel('')}>All levels</button>
-        {levels.map((item) => <button key={item.id} type="button" className={level === item.id ? 'active' : ''} aria-pressed={level === item.id} onClick={() => pickLevel(item.id)}>{item.label} <small>{sets.filter((set) => set.level === item.id).length}</small></button>)}
-      </div>}
       {years.length > 1 && <div className="mp-chips" role="group" aria-label="Year">
         <button type="button" className={!year ? 'active' : ''} aria-pressed={!year} onClick={() => pick('')}>All years</button>
         {years.map((item) => <button key={item} type="button" className={year === String(item) ? 'active' : ''} aria-pressed={year === String(item)} onClick={() => pick(String(item))}>{item}</button>)}
       </div>}
-      {sets.some((set) => set.solvedQuestionPaper) && <button type="button" className={solutionsOnly ? 'mp-toggle active' : 'mp-toggle'} aria-pressed={solutionsOnly} onClick={() => { setSolutionsOnly(!solutionsOnly); setLimit(GROUP_STEP) }}><Lightbulb size={15} /> With solutions</button>}
+      {(levels.length > 1 || sets.some((set) => set.solvedQuestionPaper)) && <div className="mp-toggles">
+        {levels.length > 1 && levels.map((item) => <button key={item.id} type="button" className={`mp-toggle mp-toggle-${item.id}${level === item.id ? ' active' : ''}`} aria-pressed={level === item.id} onClick={() => pickLevel(level === item.id ? '' : item.id)}>
+          <Layers size={15} /> {item.label} <small>{sets.filter((set) => set.level === item.id).length}</small>
+        </button>)}
+        {sets.some((set) => set.solvedQuestionPaper) && <button type="button" className={solutionsOnly ? 'mp-toggle active' : 'mp-toggle'} aria-pressed={solutionsOnly} onClick={() => { setSolutionsOnly(!solutionsOnly); setLimit(GROUP_STEP) }}><Lightbulb size={15} /> With solutions</button>}
+      </div>}
     </div>
     {groups.length ? groups.slice(0, limit).map((group) => <section className="mp-section" key={group.key}>
       <h2 className="mp-heading mp-sticky">{group.title}<span>{group.papers.length}</span></h2>
