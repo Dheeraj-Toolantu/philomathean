@@ -86,6 +86,8 @@ const paperFields = (values) => ({
 	session: values.paperType === 'year-wise' ? values.session : null,
 	topic: values.paperType === 'topic-wise' ? values.topic.trim() : null,
 	access: values.access,
+	// Core / Extended (IGCSE Mathematics); empty for other papers.
+	level: ['core', 'extended'].includes(values.level) ? values.level : null,
 })
 const memberLinks = collection(db, 'memberPaperLinks')
 // A premium paper's download link is readable only by Gold members (see firestore.rules); free papers carry theirs publicly.

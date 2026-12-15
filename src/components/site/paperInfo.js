@@ -14,6 +14,19 @@ const titleCase = (text) => String(text || '').toLowerCase().replace(/\b[a-z]/g,
 // Cambridge syllabus codes are 0xxx (IGCSE / O Level) or 9xxx (AS & A Level); never a 19xx/20xx year.
 const syllabusCode = (text) => String(text || '').match(/\b([09]\d{3})\b/)?.[1] || ''
 
+// Core or Extended, for Cambridge IGCSE Mathematics papers. Every maths question paper's cover was read and the result
+// stored on each paper (and its mark scheme and solution) as `level`; admins can set it on upload. Papers without it
+// fall back to the syllabus layout below, which agreed with every cover read (C = Core, E = Extended, by paper number).
+export const LEVELS = [{ id: 'core', label: 'Core' }, { id: 'extended', label: 'Extended' }]
+export const levelLabel = (level) => LEVELS.find((item) => item.id === level)?.label || ''
+const LEVEL_LAYOUT = { '0580': 'CECE', '0980': 'CECE', '0581': 'CECE', '0444': 'CECE', '0607': 'CECECE', '0626': 'CECECE' }
+const levelOf = (paper, subjectCode, code) => {
+  if (levelLabel(paper.level)) return paper.level
+  if (paper.paperType === 'topic-wise' || !code) return ''
+  const number = Number(code.number) || Number(code.variant) // "0626-06" is Paper 6
+  return { C: 'core', E: 'extended' }[LEVEL_LAYOUT[subjectCode]?.[number - 1]] || ''
+}
+
 // Understands both title styles admins use:
 //   "IGCSE-MATHS - 0607-21 - May-June 2017 - Mark Scheme"        -> Paper 2 · Variant 1, code 0607/21
 //   "IGCSE Physics 0625 – May-June 2026 – Question Paper 13"      -> Paper 1 · Variant 3, code 0625/13
@@ -41,6 +54,7 @@ export const describePaper = (paper) => {
     paperNumber: code ? Number(code.number) : 99,
     variant: code ? Number(code.variant) : 99,
     subjectCode,
+    level: levelOf(paper, subjectCode, code),
     subjectLabel: subjectName,
     subjectKey: `${subjectName.toUpperCase()}|${subjectCode}`,
   }
@@ -77,12 +91,13 @@ export const pairPapers = (papers) => {
 
 const matches = (paper, query) => {
   if (!query) return true
-  const haystack = `${paper.title} ${paper.name} ${paper.code} ${paper.year || ''} ${paper.session || ''} ${paper.topic || ''} ${{ 'mark-scheme': 'mark scheme ms', 'solved-question-paper': 'solved paper solution worked answers', 'examiner-report': 'examiner report', 'grade-thresholds': 'grade thresholds', 'topic-practice': 'topic practice' }[paper.kind] || 'question paper qp'}`.toLowerCase()
+  const haystack = `${paper.title} ${paper.name} ${paper.code} ${paper.level || ''} ${paper.year || ''} ${paper.session || ''} ${paper.topic || ''} ${{ 'mark-scheme': 'mark scheme ms', 'solved-question-paper': 'solved paper solution worked answers', 'examiner-report': 'examiner report', 'grade-thresholds': 'grade thresholds', 'topic-practice': 'topic practice' }[paper.kind] || 'question paper qp'}`.toLowerCase()
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((word) => haystack.includes(word.replace('/', '-')) || haystack.includes(word))
 }
 
-export const filterPapers = (papers, { subject, year, session, kind, query }) => papers.filter((paper) =>
+export const filterPapers = (papers, { subject, year, session, kind, level, query }) => papers.filter((paper) =>
   (!subject || paper.subjectKey === subject)
+  && (!level || paper.level === level)
   && (!year || String(paper.year) === String(year))
   && (!session || paper.session === session)
   && (!kind || paper.kind === kind)
