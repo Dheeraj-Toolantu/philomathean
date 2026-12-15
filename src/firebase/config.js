@@ -23,7 +23,7 @@ const app = initializeApp(firebaseConfig)
 export const firebaseApp = app
 // Inside the Android / iOS app (Capacitor) the default web auth setup waits for browser popup helpers that a native
 // WebView never loads, so sign-in would hang; the app keeps its login in IndexedDB instead. The website is unchanged.
-const nativeApp = Boolean(globalThis.Capacitor?.isNativePlatform?.())
+const nativeApp = Boolean(globalThis.Capacitor?.isNativePlatform?.() || globalThis.ReactNativeWebView)
 export const auth = nativeApp ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app)
 export const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true })
 export const storage = getStorage(app)

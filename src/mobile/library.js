@@ -6,7 +6,7 @@ import { getItem, setItem } from './store'
 // The whole paper index, shared by every screen. It opens instantly from the copy saved on the device last time,
 // then refreshes from Firestore in the background (and works offline with the saved copy).
 const CACHE_KEY = 'paper-index-v1'
-const KEEP = ['id', 'title', 'pathway', 'subjectName', 'subjectCode', 'subject', 'paperType', 'resourceType', 'year', 'session', 'topic', 'access', 'freeDownloadUrl', 'resourceId']
+const KEEP = ['id', 'title', 'pathway', 'subjectName', 'subjectCode', 'subject', 'paperType', 'resourceType', 'year', 'session', 'topic', 'access', 'freeDownloadUrl', 'resourceId', 'level']
 const compact = (paper) => Object.fromEntries(KEEP.filter((key) => paper[key] != null && paper[key] !== '').map((key) => [key, paper[key]]))
 
 let state = { status: 'loading', papers: [], savedAt: 0, refreshing: false, error: '' }

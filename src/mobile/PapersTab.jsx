@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Bell, ChevronDown, ChevronRight, Clock, Download, FileCheck2, FileText, Lightbulb, Lock, Search, X } from 'lucide-react'
-import { filterPapers, groupPapers, pairPapers, PATHWAYS, SESSION_LABELS } from '../components/site/paperInfo'
+import { filterPapers, groupPapers, levelLabel, LEVELS, pairPapers, PATHWAYS, SESSION_LABELS } from '../components/site/paperInfo'
 import { DOCS, EMPTY_FILTER, setsOf, subjectsOf, useLibrary } from './library'
 import { canOpen } from './files'
 import { useRecent } from './hooks'
@@ -13,7 +13,7 @@ export const PaperCard = memo(function PaperCard({ set, member, onOpen, onDownlo
   return <article className="mp-card">
     <div className="mp-card-head">
       <div>
-        <h3>{set.name}</h3>
+        <h3>{set.name}{set.level && <span className={`mp-level mp-level-${set.level}`}>{levelLabel(set.level)}</span>}</h3>
         <p>{[showSession && set.subjectLabel, set.code, showSession && sessionText(set)].filter(Boolean).join(' · ')}</p>
       </div>
       <button type="button" className="mv-icon mv-icon-soft" onClick={() => onDownload(set)} aria-label={`Download ${set.name}`}><Download size={19} /></button>
@@ -146,16 +146,23 @@ export function PapersHome({ pathway, setPathway, filter, setFilter, member, onO
 }
 
 const GROUP_STEP = 4
-// One subject's papers, grouped by exam session (newest first), with year and "with solutions" filters.
+const LEVEL_KEY = 'paper-level' // the student's Core / Extended choice, kept for next time
+const savedLevel = () => { try { return localStorage.getItem(LEVEL_KEY) || '' } catch { return '' } }
+// One subject's papers, grouped by exam session (newest first), with Core / Extended (maths), year and
+// "with solutions" filters.
 function SubjectPaperList({ subject, member, onOpen, onDownload }) {
   const library = useLibrary()
   const sets = useMemo(() => setsOf(library.papers, subject.key), [library.papers, subject.key])
   const [year, setYear] = useState('')
+  const [chosenLevel, setChosenLevel] = useState(savedLevel)
   const [solutionsOnly, setSolutionsOnly] = useState(false)
   const [limit, setLimit] = useState(GROUP_STEP)
   const sentinel = useRef(null)
-  const years = useMemo(() => [...new Set(sets.map((set) => set.year).filter(Boolean))].sort((first, second) => second - first), [sets])
-  const groups = useMemo(() => groupPapers(sets.filter((set) => (!year || String(set.year) === year) && (!solutionsOnly || set.solvedQuestionPaper))), [sets, year, solutionsOnly])
+  const levels = useMemo(() => LEVELS.filter((item) => sets.some((set) => set.level === item.id)), [sets])
+  const level = levels.length > 1 && levels.some((item) => item.id === chosenLevel) ? chosenLevel : ''
+  const levelSets = useMemo(() => (level ? sets.filter((set) => set.level === level) : sets), [sets, level])
+  const years = useMemo(() => [...new Set(levelSets.map((set) => set.year).filter(Boolean))].sort((first, second) => second - first), [levelSets])
+  const groups = useMemo(() => groupPapers(levelSets.filter((set) => (!year || String(set.year) === year) && (!solutionsOnly || set.solvedQuestionPaper))), [levelSets, year, solutionsOnly])
 
   // Older sessions load as the student scrolls, so long subjects stay quick.
   useEffect(() => {
@@ -166,10 +173,18 @@ function SubjectPaperList({ subject, member, onOpen, onDownload }) {
     return () => observer.disconnect()
   }, [groups.length, limit])
   const pick = (value) => { setYear(value); setLimit(GROUP_STEP) }
+  const pickLevel = (value) => {
+    setChosenLevel(value); setLimit(GROUP_STEP)
+    try { localStorage.setItem(LEVEL_KEY, value) } catch { /* private mode: not remembered */ }
+  }
 
   return <>
     <p className="mp-summary"><b>{subject.label}{subject.code ? ` ${subject.code}` : ''}</b> · {sets.length} {sets.length === 1 ? 'paper' : 'papers'}{subject.solutions ? ` · ${subject.solutions} with solutions` : ''}</p>
     <div className="mp-filters">
+      {levels.length > 1 && <div className="mp-chips mp-levels" role="group" aria-label="Core or Extended">
+        <button type="button" className={!level ? 'active' : ''} aria-pressed={!level} onClick={() => pickLevel('')}>All levels</button>
+        {levels.map((item) => <button key={item.id} type="button" className={level === item.id ? 'active' : ''} aria-pressed={level === item.id} onClick={() => pickLevel(item.id)}>{item.label} <small>{sets.filter((set) => set.level === item.id).length}</small></button>)}
+      </div>}
       {years.length > 1 && <div className="mp-chips" role="group" aria-label="Year">
         <button type="button" className={!year ? 'active' : ''} aria-pressed={!year} onClick={() => pick('')}>All years</button>
         {years.map((item) => <button key={item} type="button" className={year === String(item) ? 'active' : ''} aria-pressed={year === String(item)} onClick={() => pick(String(item))}>{item}</button>)}
@@ -179,7 +194,7 @@ function SubjectPaperList({ subject, member, onOpen, onDownload }) {
     {groups.length ? groups.slice(0, limit).map((group) => <section className="mp-section" key={group.key}>
       <h2 className="mp-heading mp-sticky">{group.title}<span>{group.papers.length}</span></h2>
       <div className="mp-grid">{group.papers.map((set) => <PaperCard key={set.id} set={set} member={member} onOpen={onOpen} onDownload={onDownload} />)}</div>
-    </section>) : <div className="mv-empty"><h3>No papers here</h3><p>Try another year{solutionsOnly ? ' or switch off “With solutions”' : ''}.</p></div>}
+    </section>) : <div className="mv-empty"><h3>No papers here</h3><p>Try another year{level ? ` or show ${level === 'core' ? 'Extended' : 'Core'} papers too` : ''}{solutionsOnly ? ' or switch off “With solutions”' : ''}.</p></div>}
     {limit < groups.length && <div ref={sentinel} className="mp-more"><span className="mv-spinner mv-spinner-small" /></div>}
   </>
 }

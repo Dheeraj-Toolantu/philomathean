@@ -4,7 +4,7 @@ import { createPaper, updatePaper } from '../../firebase/content'
 import { getFreePdfUrl, removePdf, syncPdfPermission, uploadPdf } from '../../firebase/storage'
 import { EXAM_SESSIONS, PAPER_TYPES, PAPER_YEARS, SUPPORTED_PATHWAYS, validatePaper } from '../../firebase/validation'
 
-const empty = { title: '', pathway: SUPPORTED_PATHWAYS[0], subjectName: '', subjectCode: '', paperType: PAPER_TYPES[0], year: PAPER_YEARS[1], session: EXAM_SESSIONS[0], topic: '', access: 'premium', published: true }
+const empty = { title: '', pathway: SUPPORTED_PATHWAYS[0], subjectName: '', subjectCode: '', paperType: PAPER_TYPES[0], year: PAPER_YEARS[1], session: EXAM_SESSIONS[0], topic: '', level: '', access: 'premium', published: true }
 const formatSize = (bytes) => bytes ? `${(bytes / 1048576).toFixed(1)} MB` : ''
 const saveError = (error) => {
   if (error.message === 'CONFLICT') return 'Someone else changed this paper while you were editing. Close the panel and try again.'
@@ -13,7 +13,7 @@ const saveError = (error) => {
 }
 
 export default function PastPaperForm({ user, editing, onSaved, onCancel, onBusyChange }) {
-  const [values, setValues] = useState(editing ? { ...empty, ...editing, subjectCode: editing.subjectCode || '', topic: editing.topic || '', year: editing.year || empty.year, session: editing.session || empty.session } : empty)
+  const [values, setValues] = useState(editing ? { ...empty, ...editing, subjectCode: editing.subjectCode || '', topic: editing.topic || '', level: editing.level || '', year: editing.year || empty.year, session: editing.session || empty.session } : empty)
   const [file, setFile] = useState(null)
   const [dragging, setDragging] = useState(false)
   const [errors, setErrors] = useState({})
@@ -64,6 +64,9 @@ export default function PastPaperForm({ user, editing, onSaved, onCancel, onBusy
           {field('subjectName', 'Subject', { placeholder: 'MATHEMATICS' })}
           {field('subjectCode', 'Syllabus code (optional)', { placeholder: '0607' })}
         </div>
+        {/math/i.test(values.subjectName) && <label className="adm-field">Level (IGCSE Mathematics)<select value={values.level} onChange={(event) => change('level', event.target.value)}>
+          <option value="">From the paper number</option><option value="core">Core</option><option value="extended">Extended</option>
+        </select></label>}
       </section>
 
       <section className="adm-form-section">

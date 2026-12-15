@@ -1,0 +1,58 @@
+# Publishes the Expo app (expo-app/) to Expo so it opens on an iPhone or iPad in Expo Go, with no Mac and no Apple
+# developer account. The app shows the phone & tablet app that Firebase Hosting serves at /app/ (deployed with the
+# website by firebase-deploy.yml), so changes to src/mobile reach it when the website deploys; this workflow only
+# needs to run when expo-app/ itself changes.
+#
+# Needs the repository secret EXPO_TOKEN: an access token from expo.dev → Account settings → Access tokens.
+# Each run publishes an update on the "preview" branch, which the fixed Expo Go link below always opens.
+name: Expo app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'expo-app/**'
+      - '.github/workflows/expo-app.yml'
+
+concurrency:
+  group: expo-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: expo-app
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: expo-app/package-lock.json
+      - name: Check for the Expo token
+        id: token
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning title=No EXPO_TOKEN::Add the EXPO_TOKEN repository secret (expo.dev → Account settings → Access tokens) to publish the app to Expo."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.token.outputs.ok == 'true'
+        run: npm ci
+      # The project is @dh90vishwa/philomathean-papers (its ID is in app.json); the "preview" channel serves the
+      # "preview" branch, so this fixed link always opens the latest update in Expo Go:
+      #   exp://u.expo.dev/6510695b-cc35-4701-9086-fbd96eedd0e4?runtime-version=1.0.0&channel-name=preview
+      - name: Publish the update
+        if: steps.token.outputs.ok == 'true'
+        env:
+          CI: 1
+        run: npx --yes eas-cli@28 update --branch preview --environment preview --message "${GITHUB_SHA::7} ${GITHUB_REF_NAME}" --non-interactive

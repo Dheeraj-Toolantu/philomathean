@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Philomathean Papers",
+    "slug": "philomathean-papers",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#1e3989",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "ios": {
+      "bundleIdentifier": "in.philomathean.pastpapers",
+      "supportsTablet": true,
+      "requireFullScreen": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "in.philomathean.pastpapers",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1e3989"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "6510695b-cc35-4701-9086-fbd96eedd0e4"
+      }
+    },
+    "owner": "dh90vishwa",
+    "updates": {
+      "url": "https://u.expo.dev/6510695b-cc35-4701-9086-fbd96eedd0e4"
+    },
+    "platforms": [
+      "ios",
+      "android"
+    ]
+  }
+}

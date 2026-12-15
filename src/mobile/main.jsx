@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { StatusBar, Style } from '@capacitor/status-bar'
-import { allowedDevice, isNativeApp, platform } from './platform'
+import { allowedDevice, isCapacitorApp, platform } from './platform'
 import './mobile.css'
 
 // Entry point of the Android / iOS app (built with `npm run mobile:build`, never part of the website).
@@ -15,6 +15,6 @@ if (!allowedDevice) {
     <p className="ms-muted">The past papers section is part of the Philomathean app for Android and iOS. Install it on your phone or tablet to read and download papers and their solutions.</p>
   </div></main>)
 } else {
-  if (isNativeApp) StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
+  if (isCapacitorApp) StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
   import('./MobileApp').then(({ default: MobileApp }) => root.render(<StrictMode><MobileApp /></StrictMode>))
 }

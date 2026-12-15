@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { ArrowRight, BookOpenCheck, CheckCircle2, ChevronDown, Crown, ExternalLink, FileCheck2, FileText, Lock, LogIn, NotebookPen, Search, X } from 'lucide-react'
-import { filterPapers, groupPapers, pairPapers, PATHWAYS, SESSION_LABELS, SESSION_ORDER } from './paperInfo'
+import { filterPapers, groupPapers, levelLabel, LEVELS, pairPapers, PATHWAYS, SESSION_LABELS, SESSION_ORDER } from './paperInfo'
 import { usePublishedPapers } from './usePublishedPapers'
 import { SiteFooter, SiteHeader } from './SiteChrome'
 import { loadMemberPdf } from '../../firebase/storage'
@@ -17,6 +17,7 @@ const readParams = () => {
     subject: params.get('s') || '',
     year: params.get('year') || '',
     session: params.get('session') || '',
+    level: LEVELS.some((item) => item.id === params.get('level')) ? params.get('level') : '',
     access: params.get('access') === 'free' ? 'free' : '',
     query: params.get('q') || '',
   }
@@ -27,6 +28,7 @@ const writeParams = (state) => {
   if (state.subject) params.set('s', state.subject)
   if (state.year) params.set('year', state.year)
   if (state.session) params.set('session', state.session)
+  if (state.level) params.set('level', state.level)
   if (state.access) params.set('access', state.access)
   if (state.query) params.set('q', state.query)
   window.history.replaceState(null, '', `/past-papers?${params}`)
@@ -84,7 +86,7 @@ function PaperCard({ set, onOpen, member }) {
     <div className="lib-card-head">
       <div>
         <h3>{set.name}</h3>
-        <p>{[set.subjectLabel, set.code].filter(Boolean).join(' · ')}</p>
+        <p>{[set.subjectLabel, set.code, levelLabel(set.level)].filter(Boolean).join(' · ')}</p>
       </div>
       <span className={free ? 'lib-badge lib-badge-free' : 'lib-badge lib-badge-premium'}>{free ? 'Free' : <><Lock size={11} /> Premium</>}</span>
     </div>
@@ -200,17 +202,20 @@ export default function PastPapersLibrary() {
   const sets = useMemo(() => pairPapers(subjectPapers), [subjectPapers])
   const years = useMemo(() => [...new Set(subjectPapers.map((paper) => paper.year).filter(Boolean))].sort((first, second) => second - first), [subjectPapers])
   const sessions = SESSION_ORDER.filter((session) => subjectPapers.some((paper) => paper.session === session))
-  const visible = useMemo(() => sets.filter((set) => filterPapers(set.papers, { year: filters.year, session: filters.session, query: filters.query }).length
-    && (!filters.access || set.papers.some(isFree))), [sets, filters.year, filters.session, filters.query, filters.access])
+  // Core / Extended, offered once the papers in view include both (IGCSE Mathematics).
+  const levels = LEVELS.filter((item) => sets.some((set) => set.level === item.id))
+  const level = levels.length > 1 && levels.some((item) => item.id === filters.level) ? filters.level : ''
+  const visible = useMemo(() => sets.filter((set) => (!level || set.level === level) && filterPapers(set.papers, { year: filters.year, session: filters.session, query: filters.query }).length
+    && (!filters.access || set.papers.some(isFree))), [sets, level, filters.year, filters.session, filters.query, filters.access])
   const groups = useMemo(() => groupPapers(visible), [visible])
   const counts = useMemo(() => Object.fromEntries(PATHWAYS.map((item) => [item.id, papers.filter((paper) => paper.pathway === item.id).length])), [papers])
-  const activeFilters = [filters.year, filters.session, filters.access, filters.query].filter(Boolean).length
-  const clearFilters = () => update({ year: '', session: '', access: '', query: '' })
+  const activeFilters = [level, filters.year, filters.session, filters.access, filters.query].filter(Boolean).length
+  const clearFilters = () => update({ level: '', year: '', session: '', access: '', query: '' })
   const pathwayInfo = PATHWAYS.find((item) => item.id === pathway)
   const freeCount = subjectPapers.filter(isFree).length
   const markSchemeCount = visible.filter((set) => set.markScheme).length
   const solutionCount = visible.filter((set) => set.solvedQuestionPaper).length
-  const filterKey = `${pathway}|${subject}|${filters.year}|${filters.session}|${filters.access}|${filters.query}`
+  const filterKey = `${pathway}|${subject}|${level}|${filters.year}|${filters.session}|${filters.access}|${filters.query}`
   const groupLimit = shown.key === filterKey ? shown.count : GROUPS_PER_PAGE
   const remainingGroups = groups.length - groupLimit
 
@@ -227,7 +232,7 @@ export default function PastPapersLibrary() {
         <li><b>4</b><span><strong>Read the solved paper</strong><small>step-by-step working, where available</small></span></li>
       </ol>
       <div className="lib-pathways" role="tablist" aria-label="Exam pathway">
-        {PATHWAYS.map((item) => <button key={item.id} type="button" role="tab" aria-selected={item.id === pathway} className={item.id === pathway ? 'active' : ''} onClick={() => update({ pathway: item.id, subject: '', year: '', session: '', access: '', query: '' })}>{item.title}<span>{loading ? '…' : counts[item.id] ? counts[item.id].toLocaleString('en-IN') : 'Soon'}</span></button>)}
+        {PATHWAYS.map((item) => <button key={item.id} type="button" role="tab" aria-selected={item.id === pathway} className={item.id === pathway ? 'active' : ''} onClick={() => update({ pathway: item.id, subject: '', level: '', year: '', session: '', access: '', query: '' })}>{item.title}<span>{loading ? '…' : counts[item.id] ? counts[item.id].toLocaleString('en-IN') : 'Soon'}</span></button>)}
       </div>
     </section>
 
@@ -244,6 +249,7 @@ export default function PastPapersLibrary() {
             {subjects.length > 1 && <div className="lib-filter-row lib-filter-subject"><span className="lib-filter-label" id="lib-subject-label">Subject</span><div className="lib-chips" role="group" aria-labelledby="lib-subject-label"><Chip active={!subject} onClick={() => update({ subject: '' })}>All subjects</Chip>{subjects.map((item) => <Chip key={item.key} active={subject === item.key} onClick={() => update({ subject: item.key })}>{item.label}{item.code && <small>{item.code}</small>}</Chip>)}</div></div>}
             <div className="lib-filter-grid">
               <label className="lib-search"><Search size={18} aria-hidden="true" /><input type="search" value={filters.query} onChange={(event) => update({ query: event.target.value })} placeholder="Search e.g. 0625/13 or 2019" aria-label="Search papers by code or year" />{filters.query && <button type="button" onClick={() => update({ query: '' })} aria-label="Clear search"><X size={16} /></button>}</label>
+              {levels.length > 1 && <label className="lib-select"><span className="sr-only">Core or Extended</span><select value={level} onChange={(event) => update({ level: event.target.value })}><option value="">All levels</option>{levels.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select><ChevronDown size={16} aria-hidden="true" /></label>}
               <label className="lib-select"><span className="sr-only">Year</span><select value={filters.year} onChange={(event) => update({ year: event.target.value })}><option value="">All years</option>{years.map((year) => <option key={year} value={year}>{year}</option>)}</select><ChevronDown size={16} aria-hidden="true" /></label>
               <label className="lib-select"><span className="sr-only">Exam session</span><select value={filters.session} onChange={(event) => update({ session: event.target.value })}><option value="">All sessions</option>{sessions.map((session) => <option key={session} value={session}>{SESSION_LABELS[session]}</option>)}</select><ChevronDown size={16} aria-hidden="true" /></label>
               <button type="button" className={filters.access ? 'lib-toggle active' : 'lib-toggle'} aria-pressed={Boolean(filters.access)} onClick={() => update({ access: filters.access ? '' : 'free' })}><CheckCircle2 size={16} /> Free only</button>
