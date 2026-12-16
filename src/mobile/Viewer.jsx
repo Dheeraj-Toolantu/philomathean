@@ -4,6 +4,7 @@ import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { ArrowLeft, Check, Download, Lock, Minus, Plus, RotateCw, Share2 } from 'lucide-react'
 import { DOCS, docInfo } from './library'
 import { canOpen, exportPaper, fileId, loadPdfData, savePaper } from './files'
+import { trackPaperView } from '../firebase/analytics'
 import { rememberOpened, useSavedList } from './hooks'
 import { isNativeApp } from './platform'
 
@@ -94,6 +95,7 @@ export default function Viewer({ set, initial, member, requireLogin = (reason, a
         if (cancelled) return undefined
         setLoadState({ key, pdf: document, ratio: first.height / first.width, state: 'ready', progress: 1 })
         rememberOpened(paper, set)
+        trackPaperView(paper, 'app')
       })
       .catch((error) => { if (!cancelled) setLoadState({ key, pdf: null, ratio: 1.414, state: error?.code === 'locked' ? 'locked' : 'error', progress: 0 }) })
     // Destroying the loading task frees the document and its worker (also if it is still loading).

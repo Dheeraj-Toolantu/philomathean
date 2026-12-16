@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CircleHelp, ExternalLink, FileText, GraduationCap, Lock, LogOut, Megaphone, School, Trophy, Unlock } from 'lucide-react'
+import { BarChart3, CircleHelp, ExternalLink, FileText, GraduationCap, Lock, LogOut, Megaphone, School, Trophy, Unlock } from 'lucide-react'
 import { signOutAdmin } from '../firebase/auth'
 import { countAdminPapers, countAdminResults } from '../firebase/content'
 import ResultsManager from '../components/admin/ResultsManager'
@@ -8,11 +8,12 @@ import StudentsManager from '../components/admin/StudentsManager'
 import QuestionsManager from '../components/admin/QuestionsManager'
 import TeachersManager from '../components/admin/TeachersManager'
 import AnnouncementsManager from '../components/admin/AnnouncementsManager'
+import AnalyticsManager from '../components/admin/AnalyticsManager'
 import { ToastStack } from '../components/admin/AdminUI'
 import { useToasts } from '../components/admin/hooks'
 import '../components/admin/admin.css'
 
-const readTab = () => { const tab = new URLSearchParams(window.location.search).get('tab'); return ['results', 'students', 'questions', 'teachers', 'announcements'].includes(tab) ? tab : 'papers' }
+const readTab = () => { const tab = new URLSearchParams(window.location.search).get('tab'); return ['results', 'students', 'questions', 'teachers', 'announcements', 'analytics'].includes(tab) ? tab : 'papers' }
 const greeting = () => { const hour = new Date().getHours(); return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening' }
 
 // Counts come from server-side aggregation queries: one cheap request each, no documents downloaded.
@@ -68,10 +69,10 @@ export default function AdminDashboard({ user }) {
       </section>
 
       <nav className="adm-tabs" role="tablist" aria-label="Content type">
-        {[['papers', 'Past papers', FileText, stats?.papers], ['results', 'Student results', Trophy, stats?.results], ['questions', 'Questions', CircleHelp, null], ['students', 'Students', GraduationCap, null], ['teachers', 'Teachers', School, null], ['announcements', 'App announcements', Megaphone, null]].map(([id, label, Icon, count]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => selectTab(id)}><Icon size={16} /> {label}{typeof count === 'number' && <span className="adm-tab-count">{count}</span>}</button>)}
+        {[['papers', 'Past papers', FileText, stats?.papers], ['results', 'Student results', Trophy, stats?.results], ['questions', 'Questions', CircleHelp, null], ['students', 'Students', GraduationCap, null], ['teachers', 'Teachers', School, null], ['announcements', 'App announcements', Megaphone, null], ['analytics', 'Analytics', BarChart3, null]].map(([id, label, Icon, count]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => selectTab(id)}><Icon size={16} /> {label}{typeof count === 'number' && <span className="adm-tab-count">{count}</span>}</button>)}
       </nav>
 
-      {tab === 'papers' ? <PastPapersManager user={user} notify={notify} onChanged={refreshStats} /> : tab === 'students' ? <StudentsManager notify={notify} /> : tab === 'questions' ? <QuestionsManager user={user} notify={notify} /> : tab === 'teachers' ? <TeachersManager notify={notify} /> : tab === 'announcements' ? <AnnouncementsManager user={user} notify={notify} /> : <ResultsManager user={user} notify={notify} onChanged={refreshStats} />}
+      {tab === 'papers' ? <PastPapersManager user={user} notify={notify} onChanged={refreshStats} /> : tab === 'students' ? <StudentsManager notify={notify} /> : tab === 'questions' ? <QuestionsManager user={user} notify={notify} /> : tab === 'teachers' ? <TeachersManager notify={notify} /> : tab === 'announcements' ? <AnnouncementsManager user={user} notify={notify} /> : tab === 'analytics' ? <AnalyticsManager notify={notify} /> : <ResultsManager user={user} notify={notify} onChanged={refreshStats} />}
     </main>
     <ToastStack toasts={toasts} onDismiss={dismiss} />
   </div>

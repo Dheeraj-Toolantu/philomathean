@@ -22,6 +22,38 @@ service cloud.firestore {
     }
     match /auditLogs/{logId} { allow read: if isAdmin(); allow write: if false; }
 
+    // ---------- Site analytics (admin panel → Analytics) ----------
+    // Anyone may count themselves: create their own counter at 1 or add exactly 1. Only admins read the numbers.
+    function optionalText(data, field, max) { return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= max); }
+    // One document per browser / app install (a random id, no personal data). A repeat visit within 20 minutes is refused.
+    match /siteVisitors/{visitorId} {
+      allow read: if isAdmin();
+      allow create: if visitorId.matches('^[a-f0-9]{32}$')
+        && request.resource.data.keys().hasOnly(['visits', 'firstSeen', 'lastSeen', 'source'])
+        && request.resource.data.visits == 1 && request.resource.data.firstSeen == request.time && request.resource.data.lastSeen == request.time
+        && request.resource.data.source in ['web', 'app'];
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visits', 'lastSeen'])
+        && request.resource.data.visits == resource.data.visits + 1 && request.resource.data.lastSeen == request.time
+        && request.time > resource.data.lastSeen + duration.value(20, 'm');
+      allow delete: if isAdmin();
+    }
+    // One document per past-paper file, counting how many times it was opened.
+    match /paperViews/{paperId} {
+      allow read: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['views', 'lastViewedAt', 'source', 'kind', 'title', 'pathway', 'subjectName', 'subjectCode', 'paperType', 'year', 'session', 'level'])
+        && request.resource.data.views == 1 && request.resource.data.lastViewedAt == request.time
+        && request.resource.data.source in ['web', 'app']
+        && request.resource.data.kind in ['question-paper', 'mark-scheme', 'solved-question-paper', 'examiner-report', 'grade-thresholds', 'topic-practice']
+        && optionalText(request.resource.data, 'title', 200) && optionalText(request.resource.data, 'pathway', 40)
+        && optionalText(request.resource.data, 'subjectName', 80) && optionalText(request.resource.data, 'subjectCode', 20)
+        && optionalText(request.resource.data, 'paperType', 20) && optionalText(request.resource.data, 'year', 10)
+        && optionalText(request.resource.data, 'session', 20) && optionalText(request.resource.data, 'level', 20)
+        && exists(/databases/$(database)/documents/publicPastPapers/$(paperId));
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views', 'lastViewedAt'])
+        && request.resource.data.views == resource.data.views + 1 && request.resource.data.lastViewedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // ---------- App announcements (admin panel → Announcements) ----------
     // Published announcements, updates and offers are public: the app shows them to everyone, signed in or not.
     match /announcements/{announcementId} {
