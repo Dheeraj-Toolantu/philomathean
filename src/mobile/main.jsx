@@ -16,5 +16,7 @@ if (!allowedDevice) {
   </div></main>)
 } else {
   if (isCapacitorApp) StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
+  // Counts this app session as one visit (shown in the admin panel's Analytics tab).
+  import('../firebase/analytics').then(({ trackVisit }) => trackVisit('app')).catch(() => {})
   import('./MobileApp').then(({ default: MobileApp }) => root.render(<StrictMode><MobileApp /></StrictMode>))
 }

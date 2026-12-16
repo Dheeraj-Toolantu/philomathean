@@ -4,6 +4,7 @@ import { filterPapers, groupPapers, levelLabel, LEVELS, pairPapers, PATHWAYS, SE
 import { usePublishedPapers } from './usePublishedPapers'
 import { SiteFooter, SiteHeader } from './SiteChrome'
 import { loadMemberPdf } from '../../firebase/storage'
+import { trackPaperView } from '../../firebase/analytics'
 import { loginUrl, useSession } from '../../student/session'
 import { hasGold } from '../../student/access'
 import { dashboardUrl } from '../../student/links'
@@ -147,6 +148,8 @@ function PaperViewer({ set, initial, onClose }) {
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
   }, [onClose])
   const url = pdfUrl(paper) || memberPdf.url
+  // Count a view only when the paper can actually be shown (locked papers aren't counted).
+  useEffect(() => { if (url) trackPaperView(paper, 'web') }, [url, paper])
   const src = url ? embedUrl(url, touch) : ''
   const showPdf = Boolean(url) || memberPdf.loading
   const tabs = [
