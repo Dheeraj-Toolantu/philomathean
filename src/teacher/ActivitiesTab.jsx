@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Copy, Eye, EyeOff, Gamepad2, Link2, MessageCircle, Pencil, Play, Plus, Trash2, Users } from 'lucide-react'
+import { Check, Eye, EyeOff, FileText, Gamepad2, Link2, MessageCircle, Pencil, Play, Plus, Trash2, Users } from 'lucide-react'
 import { ConfirmDialog, Drawer, EmptyState, SkeletonRows } from '../components/admin/AdminUI'
-import { activityFileError, activityShareUrl, activityUrl, SCORE_PROMPT } from '../activities/bridge'
-import { formatSize, MAX_ACTIVITY_BYTES } from '../activities/fileParts'
+import { activityFileError, activityShareUrl, activityUrl } from '../activities/bridge'
+import { formatSize, isPdf, MAX_ACTIVITY_BYTES, MAX_PAPER_BYTES } from '../activities/fileParts'
 import { deleteActivity, listActivities, listActivityProgress, saveActivity } from '../firebase/activities'
 import { SUBJECTS } from './subjects'
 
-const emptyActivity = () => ({ title: '', subject: '', topic: '', description: '', published: true })
-
-function CopyButton({ text, label, children, className = 'adm-icon-button' }) {
+function CopyButton({ text, label, children }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { window.prompt(label, text) } }
-  return <button type="button" className={className} onClick={copy} aria-label={label} title={copied ? 'Copied' : label}>{copied ? <Check size={15} /> : children}</button>
+  return <button type="button" className="adm-icon-button" onClick={copy} aria-label={label} title={copied ? 'Copied' : label}>{copied ? <Check size={15} /> : children}</button>
 }
 
-// Teachers host interactive pages (such as games made with Claude). Published ones are open to everyone at /activities.
+// Teachers host PDFs and interactive pages (such as games made with Claude). Published ones are open to everyone at /activities.
 export function ActivitiesTab({ me, notify }) {
   const [activities, setActivities] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -28,20 +26,20 @@ export function ActivitiesTab({ me, notify }) {
     setBusy(activity.id)
     try { await action(); notify('success', done); load(); return true } catch (error) { console.error(error); notify('error', problem); return false } finally { setBusy('') }
   }
-  const toggle = (activity) => run(activity, () => saveActivity(activity, { ...activity, published: !activity.published }, null, me), activity.published ? 'Hidden from students and visitors.' : 'Published. Anyone with the link can play.', 'The activity could not be updated.')
+  const toggle = (activity) => run(activity, () => saveActivity(activity, { ...activity, published: !activity.published }, null, me), activity.published ? 'Hidden from students and visitors.' : 'Published. Anyone with the link can open it.', 'The activity could not be updated.')
   const remove = async () => { if (await run(removing, () => deleteActivity(removing), 'Activity deleted.', 'The activity could not be deleted.')) setRemoving(null) }
   return <section className="adm-panel tp-panel">
-    <header className="adm-panel-head"><div><h2>Practice activities</h2><p>Host the games and interactive lessons you make with Claude. Anyone can play at <a href="/activities" target="_blank" rel="noreferrer">/activities</a>; students who log in keep their progress.</p></div><button type="button" className="adm-button adm-button-primary" onClick={() => setEditing({})}><Plus size={16} /> Add activity</button></header>
+    <header className="adm-panel-head"><div><h2>Practice activities</h2><p>Share PDFs and the games you make with Claude. Anyone can open them at <a href="/activities" target="_blank" rel="noreferrer">/activities</a>; students who log in keep their progress.</p></div><button type="button" className="adm-button adm-button-primary" onClick={() => setEditing({})}><Plus size={16} /> Add activity</button></header>
     {failed && <p className="adm-form-error" role="alert">The activities couldn’t be loaded. Check your connection and that the latest Firestore rules are deployed, then reload.</p>}
-    {!activities ? <SkeletonRows count={3} /> : !activities.length ? !failed && <EmptyState icon={Gamepad2} title="No activities yet" message="Download an artifact from Claude as an HTML file and add it here." />
+    {!activities ? <SkeletonRows count={3} /> : !activities.length ? !failed && <EmptyState icon={Gamepad2} title="No activities yet" message="Add a PDF, or a game downloaded from Claude as an HTML file." />
       : <div className="adm-list">{activities.map((activity) => <article className="adm-row tp-file-row" key={activity.id}>
-        <div className="adm-row-main"><span className="adm-avatar"><Gamepad2 size={16} /></span><div>
+        <div className="adm-row-main"><span className="adm-avatar">{activity.kind === 'pdf' ? <FileText size={16} /> : <Gamepad2 size={16} />}</span><div>
           <strong>{activity.title}</strong>
-          <small>{[activity.subject, activity.topic, activity.teacherName].filter(Boolean).join(' · ')}</small>
+          <small>{[activity.kind === 'pdf' ? 'PDF' : 'Game', activity.subject, activity.topic !== activity.title && activity.topic, activity.teacherName].filter(Boolean).join(' · ')}</small>
           <span className={`tp-chip ${activity.published ? 'tp-chip-green' : ''}`}>{activity.published ? 'Open to everyone' : 'Hidden'}</span>
         </div></div>
         <div className="adm-row-actions">
-          <a className="adm-button adm-button-ghost adm-button-small" href={activityUrl(activity.id)} target="_blank" rel="noreferrer"><Play size={14} /> Play</a>
+          <a className="adm-button adm-button-ghost adm-button-small" href={activityUrl(activity.id)} target="_blank" rel="noreferrer">{activity.kind === 'pdf' ? 'Open' : <><Play size={14} /> Play</>}</a>
           <button type="button" className="adm-button adm-button-ghost adm-button-small" onClick={() => setViewing(activity)}><Users size={14} /> Progress</button>
           {activity.published && <><a className="adm-icon-button" href={activityShareUrl(activity, window.location.origin)} target="_blank" rel="noopener noreferrer" aria-label={`Share ${activity.title} on WhatsApp`} title="Share on WhatsApp"><MessageCircle size={15} /></a>
             <CopyButton text={activityUrl(activity.id, window.location.origin)} label={`Copy the link to ${activity.title}`}><Link2 size={15} /></CopyButton></>}
@@ -56,57 +54,48 @@ export function ActivitiesTab({ me, notify }) {
   </section>
 }
 
+// Three things to fill in: the file, the subject and the topic. The topic is also the activity's name on the website.
 function ActivityDrawer({ activity, me, onClose, onSaved }) {
-  const [form, setForm] = useState(() => ({ ...emptyActivity(), ...activity }))
-  const [html, setHtml] = useState('')
-  const [fileName, setFileName] = useState('')
+  const [subject, setSubject] = useState(activity?.subject || '')
+  const [topic, setTopic] = useState(activity?.topic || activity?.title || '')
+  const [file, setFile] = useState(null)
   const [error, setError] = useState('')
   const [progress, setProgress] = useState(null)
   const busy = progress !== null
-  const set = (key) => (event) => setForm({ ...form, [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value })
-  const choose = (text, name) => {
-    setHtml(text); setFileName(name); setError(text.trim() ? activityFileError(text) : '')
-    const title = new DOMParser().parseFromString(text, 'text/html').title.trim()
-    if (title) setForm((current) => ({ ...current, title: current.title || title.slice(0, 120) }))
-  }
   const pick = async (event) => {
     const chosen = event.target.files[0]
-    if (!chosen) return choose('', '')
-    if (chosen.size > MAX_ACTIVITY_BYTES) { choose('', ''); return setError(`This file is ${formatSize(chosen.size)}. The limit is ${formatSize(MAX_ACTIVITY_BYTES)}: use fewer or smaller pictures.`) }
-    choose(await chosen.text(), chosen.name)
+    setFile(null); setError('')
+    if (!chosen) return
+    // Checked before reading, so a huge file is never loaded into memory.
+    if (chosen.size > MAX_PAPER_BYTES) return setError(`This file is ${formatSize(chosen.size)}. The limit is ${formatSize(MAX_PAPER_BYTES)} for a PDF.`)
+    const bytes = new Uint8Array(await chosen.arrayBuffer())
+    const kind = isPdf(bytes) ? 'pdf' : 'html'
+    const problem = kind === 'html' && activityFileError(new TextDecoder().decode(bytes))
+    if (problem) return setError(problem)
+    setFile({ kind, bytes })
   }
   const submit = async (event) => {
     event.preventDefault()
-    const problem = (!activity || html.trim()) && activityFileError(html)
-    if (problem) return setError(problem)
-    if (!form.title.trim() || !form.subject.trim()) return setError('Add a title and subject.')
+    if (!activity && !file) return setError(error || 'Choose a PDF or HTML file.')
+    if (!subject.trim() || !topic.trim()) return setError('Add the subject and topic.')
     setProgress(0); setError('')
-    try { await saveActivity(activity, form, html.trim() ? html : null, me, setProgress); onSaved(activity ? 'Activity updated.' : form.published ? 'Activity published. Share its link with your students.' : 'Activity saved. Publish it when it is ready.') } catch (failure) {
+    // An activity named before (such as “Function Quest”) keeps its name until the topic is changed.
+    const title = activity && topic === activity.topic ? activity.title : topic
+    try { await saveActivity(activity, { title, subject, topic, published: activity?.published ?? true }, file, me, setProgress); onSaved(activity ? 'Activity updated.' : 'Activity published. Share its link with your students.') } catch (failure) {
       console.error(failure)
       setProgress(null); setError('The activity could not be saved. Check your connection and that the latest Firestore rules are deployed, then try again.')
     }
   }
-  return <Drawer open title={activity ? 'Edit activity' : 'Add a practice activity'} subtitle="A game or interactive lesson as one HTML page" locked={busy} onClose={onClose}>
+  return <Drawer open title={activity ? 'Edit activity' : 'Add a practice activity'} subtitle="Anyone can open it as soon as it is published" locked={busy} onClose={onClose}>
     <form className="adm-form" onSubmit={submit} noValidate>
       <div className="adm-form-body"><section className="adm-form-section">
-        <label className="adm-field">{activity ? 'Replace the HTML file (optional)' : 'HTML file'}<input type="file" accept=".html,.htm,text/html" onChange={pick} disabled={busy} /></label>
-        <p className="adm-hint">In Claude, open the artifact and download it as an HTML file, or copy its code and paste it below.</p>
-        <label className="adm-field">…or paste the code<textarea rows={3} value={fileName ? '' : html} onChange={(event) => choose(event.target.value, '')} placeholder={fileName ? `Using ${fileName}` : '<!DOCTYPE html>…'} disabled={busy || Boolean(fileName)} spellCheck={false} /></label>
-        <label className="adm-field">Title<input value={form.title} onChange={set('title')} placeholder="Function Quest" maxLength={120} /></label>
-        <div className="adm-form-row">
-          <label className="adm-field">Subject<input value={form.subject} onChange={set('subject')} list="tp-subjects-activities" maxLength={60} /></label>
-          <label className="adm-field">Topic (optional)<input value={form.topic} onChange={set('topic')} placeholder="Functions" maxLength={80} /></label>
-        </div>
+        <label className="adm-field">{activity ? 'Replace the file (optional)' : 'PDF or HTML file'}<input type="file" accept="application/pdf,.pdf,text/html,.html,.htm" onChange={pick} disabled={busy} /></label>
+        <p className="adm-hint">{file ? `${file.kind === 'pdf' ? 'PDF' : 'Game / interactive page'} · ${formatSize(file.bytes.length)}` : `PDF up to ${formatSize(MAX_PAPER_BYTES)}, or a game downloaded from Claude as an HTML file up to ${formatSize(MAX_ACTIVITY_BYTES)}.`}</p>
+        <label className="adm-field">Subject name<input value={subject} onChange={(event) => setSubject(event.target.value)} list="tp-subjects-activities" maxLength={60} /></label>
         <datalist id="tp-subjects-activities">{SUBJECTS.map((item) => <option key={item} value={item} />)}</datalist>
-        <label className="adm-field">What students practise (optional)<textarea rows={2} value={form.description} onChange={set('description')} maxLength={500} /></label>
-        <label className="tp-toggle"><input type="checkbox" checked={form.published} onChange={set('published')} /><span>Open to everyone</span></label>
-      </section>
-      <section className="adm-form-section"><h3>Progress and scores</h3>
-        <p className="adm-hint">Anything the activity saves in the browser (levels, stars, points) is kept in the student’s account automatically. To see scores here too, paste this into Claude where you made the activity, then upload the new file:</p>
-        <p className="tp-notice">{SCORE_PROMPT}</p>
-        <CopyButton text={SCORE_PROMPT} label="Copy the instruction for Claude" className="adm-button adm-button-ghost adm-button-small"><Copy size={14} /> Copy</CopyButton>
+        <label className="adm-field">Topic name<input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="Functions" maxLength={80} /></label>
       </section>{error && <p className="adm-form-error" role="alert">{error}</p>}</div>
-      <footer className="adm-form-footer"><button type="button" className="adm-button adm-button-ghost" onClick={onClose} disabled={busy}>Cancel</button><button className="adm-button adm-button-primary" disabled={busy}>{busy ? 'Saving…' : activity ? 'Save' : form.published ? 'Publish' : 'Save'}</button></footer>
+      <footer className="adm-form-footer"><button type="button" className="adm-button adm-button-ghost" onClick={onClose} disabled={busy}>Cancel</button><button className="adm-button adm-button-primary" disabled={busy}>{busy ? file ? `Uploading… ${progress}%` : 'Saving…' : activity ? 'Save' : 'Publish'}</button></footer>
     </form>
   </Drawer>
 }
@@ -115,10 +104,10 @@ function ProgressDrawer({ activity, onClose }) {
   const [rows, setRows] = useState(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => { listActivityProgress(activity.id).then(setRows).catch(() => setFailed(true)) }, [activity.id])
-  return <Drawer open wide title={activity.title} subtitle="Students who played while logged in" onClose={onClose}>
+  return <Drawer open wide title={activity.title} subtitle="Students who opened it while logged in" onClose={onClose}>
     <div className="adm-form-body">{failed ? <p className="adm-form-error" role="alert">Progress couldn’t be loaded. Check your connection and try again.</p> : !rows ? <SkeletonRows count={3} />
-      : !rows.length ? <EmptyState icon={Users} title="No students yet" message="Share the link with your students and ask them to log in before playing. Visitors aren’t listed." />
-      : <div className="pc-table-wrap"><table className="pc-table"><thead><tr><th>Student</th><th>Times opened</th><th>Best score</th><th>Last score</th><th>Status</th><th>Last played</th></tr></thead>
+      : !rows.length ? <EmptyState icon={Users} title="No students yet" message="Share the link with your students and ask them to log in first. Visitors aren’t listed." />
+      : <div className="pc-table-wrap"><table className="pc-table"><thead><tr><th>Student</th><th>Times opened</th><th>Best score</th><th>Last score</th><th>Status</th><th>Last opened</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id}><td>{row.studentName}</td><td>{row.plays}</td><td>{row.bestScore == null ? '—' : `${row.bestScore}%`}</td><td>{row.lastScore == null ? '—' : `${row.lastScore}%`}</td><td>{row.completed ? <span className="tp-chip tp-chip-green">Finished</span> : <span className="tp-chip tp-chip-amber">In progress</span>}</td><td>{row.updatedAt?.toDate?.().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) || '—'}</td></tr>)}</tbody></table></div>}</div>
   </Drawer>
 }

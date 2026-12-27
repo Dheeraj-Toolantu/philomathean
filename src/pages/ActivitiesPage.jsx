@@ -14,7 +14,7 @@ export default function ActivitiesPage() {
     <section className="st-course-hero st-hub-hero"><div className="st-wrap">
       <span className="st-eyebrow">Practice activities</span>
       <h1><span>Play your way</span> through tricky topics</h1>
-      <p>Games and interactive lessons made by our teachers. Free for everyone.{status === 'signed-out' && <> <a href={loginUrl('/activities')}>Log in with your student account</a> to save your progress.</>}</p>
+      <p>Games, interactive lessons and PDFs from our teachers. Free for everyone.{status === 'signed-out' && <> <a href={loginUrl('/activities')}>Log in with your student account</a> to save your progress.</>}</p>
     </div></section>
     <section className="st-hub"><div className="st-wrap"><ActivityLibrary uid={role === 'student' ? user.uid : null} /></div></section>
     <SiteFooter />

@@ -68,10 +68,10 @@ Students sign up at `/login` with email and password, Google or Facebook and lan
 Both are managed by teachers and administrators at `/teacher`. The files are stored in Firestore in parts (`src/activities/fileParts.js`), so `firestore.rules` decides who can open them.
 
 - **Test papers** (`testPapers`): teachers upload PDFs (up to 20 MB). A paper is visible to teachers only until it is shared; shared papers appear for every student account under Dashboard → My marks.
-- **Practice activities** (`activities`): teachers upload one self-contained HTML page (up to 5 MB), such as a game made with Claude. Published activities are public at `/activities` and `/activities/<id>`.
-- **Security**: activities run in a sandboxed `<iframe>` without `allow-same-origin`, so an uploaded page can't reach the website, the student's login or Firebase. Never add `allow-same-origin`.
+- **Practice activities** (`activities`): teachers add a file, a subject and a topic. The file is a PDF (up to 20 MB, shown with PDF.js) or one self-contained HTML page (up to 5 MB), such as a game made with Claude. Published activities are public at `/activities` and `/activities/<id>`.
+- **Security**: HTML activities run in a sandboxed `<iframe>` without `allow-same-origin`, so an uploaded page can't reach the website, the student's login or Firebase. Never add `allow-same-origin`.
 - **Saved progress**: `src/activities/bridge.js` gives each activity working `localStorage` and `window.storage`. For student accounts that data is saved to `activityStates`, and plays, scores and completion to `activityProgress`, which teachers can see. Guests and teachers can play, but nothing is saved.
-- **Scores**: an activity reports a score with `window.Philomathean?.score(correct, total)`, or completion with `window.Philomathean?.complete()`.
+- **Scores**: an activity reports a score with `window.Philomathean?.score(correct, total)`, or completion with `window.Philomathean?.complete()`. When making a game with Claude, ask it to call this at the end and to keep progress in `localStorage`.
 
 ## Phone & tablet app (past papers)
 

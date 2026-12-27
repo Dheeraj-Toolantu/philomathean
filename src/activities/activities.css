@@ -3,7 +3,6 @@
 .act-search:focus-within { border-color: var(--st-blue); }
 .act-search input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; color: var(--st-ink); background: transparent; font: 500 15px var(--sans); }
 .act-filters select { height: 46px; max-width: 100%; padding: 0 12px; border: 1px solid var(--st-line); border-radius: 12px; color: var(--st-ink); background: #fff; font: 600 14px var(--sans); }
-.act-subject { color: var(--st-muted); font-size: 12.5px; }
 
 /* The player fills the screen: a slim bar on top, the activity below. */
 .st-page.act-player { display: flex; min-height: 0; flex-direction: column; height: 100vh; height: 100dvh; background: #fff; }
@@ -14,5 +13,13 @@
 .act-status a { color: var(--st-blue); font-weight: 700; }
 .act-bar button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--st-line); border-radius: 999px; color: var(--st-ink); background: #fff; font: 700 13px var(--sans); cursor: pointer; }
 .act-bar button:hover { border-color: var(--st-ink); }
+.act-pdf { flex: 1; min-height: 0; overflow: auto; background: #e9edf3; }
+.act-pdf-pages { display: grid; gap: 12px; width: max-content; min-width: 100%; justify-content: center; padding: 12px 8px; }
+.act-pdf-page { background: #fff; box-shadow: 0 1px 6px rgba(11, 33, 73, .16); }
+.act-pdf-page canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.act-pdf-tools { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--st-line); background: #fff; }
+.act-pdf-tools > span { min-width: 64px; color: var(--st-muted); font: 700 13px var(--sans); text-align: center; }
+.act-pdf-tools button { display: inline-flex; align-items: center; gap: 6px; min-width: 40px; min-height: 40px; justify-content: center; padding: 0 12px; border: 1px solid var(--st-line); border-radius: 999px; color: var(--st-ink); background: #fff; font: 700 13px var(--sans); text-decoration: none; cursor: pointer; }
+.act-pdf-tools button:disabled { opacity: .45; cursor: default; }
 .act-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
 @media (max-width: 640px) { .act-bar { padding: 6px 12px; } .act-bar h1 { flex-basis: 60%; font-size: 15px; } .act-status { flex: 1 1 200px; } .act-bar button { min-height: 36px; padding: 0 12px; } }

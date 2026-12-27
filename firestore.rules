@@ -249,9 +249,10 @@ service cloud.firestore {
     match /activities/{activityId} {
       allow read: if resource.data.published == true || isStaff();
       allow create, update: if isStaff()
-        && request.resource.data.keys().hasOnly(['title', 'subject', 'topic', 'description', 'published', 'version', 'partCount', 'teacherUid', 'teacherName', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['title', 'subject', 'topic', 'description', 'published', 'kind', 'version', 'partCount', 'teacherUid', 'teacherName', 'createdAt', 'updatedAt'])
         && shortString(request.resource.data.title, 120) && request.resource.data.title.size() > 0 && shortString(request.resource.data.subject, 60)
         && shortString(request.resource.data.topic, 80) && shortString(request.resource.data.description, 500) && request.resource.data.published is bool
+        && request.resource.data.get('kind', 'html') in ['html', 'pdf']
         && validFile(request.resource.data) && request.resource.data.teacherUid == request.auth.uid && shortString(request.resource.data.teacherName, 80);
       allow delete: if isStaff();
       match /parts/{partId} {

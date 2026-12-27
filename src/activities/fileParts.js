@@ -21,9 +21,10 @@ export const partIds = (version, count) => Array.from({ length: count || 0 }, (_
 export const formatSize = (bytes) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round((bytes || 0) / 1024))} KB`
 
 // Checks the file itself, not only its name: every PDF starts with "%PDF-" (a few bytes in, at most).
+export const isPdf = (bytes) => new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')
 export const paperFileError = (bytes) => {
   if (!bytes?.length) return 'Choose the test paper as a PDF file.'
   if (bytes.length > MAX_PAPER_BYTES) return `This PDF is ${formatSize(bytes.length)}. The limit is ${formatSize(MAX_PAPER_BYTES)}: compress it and try again.`
-  if (!new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')) return 'This isn’t a PDF. In Word or Google Docs, use Save as / Download → PDF, then upload that file.'
+  if (!isPdf(bytes)) return 'This isn’t a PDF. In Word or Google Docs, use Save as / Download → PDF, then upload that file.'
   return ''
 }

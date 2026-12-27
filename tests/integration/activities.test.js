@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import { activityFileError, addPlay, addScore, buildActivityPage, MESSAGE_SOURCE, newProgress, readMessage, readState, SANDBOX } from '../../src/activities/bridge.js'
-import { joinBytes, MAX_PAPER_BYTES, paperFileError, partIds, splitBytes } from '../../src/activities/fileParts.js'
+import { isPdf, joinBytes, MAX_PAPER_BYTES, paperFileError, partIds, splitBytes } from '../../src/activities/fileParts.js'
 
 // Runs the script the player adds to an activity and collects what it sends to the player.
 const runBridge = (state) => {
@@ -28,6 +28,7 @@ test('only real PDFs are accepted as test papers', () => {
   assert.equal(paperFileError(encode('%PDF-1.7 …')), '')
   assert.match(paperFileError(encode('PK word document')), /PDF/)
   assert.match(paperFileError(null), /Choose/)
+  assert.equal(isPdf(encode('<!doctype html><p>Game</p>')), false)
 })
 
 test('the bridge runs before any script of the activity, whatever the page looks like', () => {
@@ -102,6 +103,6 @@ test('teachers get a clear message when a file cannot be played', () => {
   assert.equal(activityFileError('<title>Shape Lab</title><canvas id="c"></canvas>'), '')
   assert.match(activityFileError("import React, { useState } from 'react'\nexport default function Game() { return <div>Hi</div> }"), /React/)
   assert.match(activityFileError('https://claude.ai/public/artifacts/abc'), /link/)
-  assert.match(activityFileError('hello'), /HTML/)
+  assert.match(activityFileError('hello'), /PDF/)
   assert.match(activityFileError(' '), /Choose/)
 })

@@ -87,16 +87,13 @@ export const addScore = (progress, percent) => ({ ...progress, lastScore: percen
 // Explains the usual mistakes when a teacher uploads or pastes something that can't be played.
 export const activityFileError = (html) => {
   const text = String(html || '').trim()
-  if (!text) return 'Choose the activity’s HTML file, or paste its code.'
+  if (!text) return 'Choose a PDF or HTML file.'
   const bytes = new TextEncoder().encode(text).length
   if (bytes > MAX_ACTIVITY_BYTES) return `This activity is ${formatSize(bytes)}. The limit is ${formatSize(MAX_ACTIVITY_BYTES)}: use fewer or smaller pictures.`
-  if (/^https?:\/\/\S+$/.test(text)) return 'This is a link. Open the artifact in Claude, download it as an HTML file (or copy its code), and add that here.'
+  if (/^https?:\/\/\S+$/.test(text)) return 'This is a link. Open the artifact in Claude, download it as an HTML file, and add that here.'
   if (!text.startsWith('<') && /^\s*(import\s.+from\s|export\s+default\s)/m.test(text)) return 'This is React code, which a browser can’t open directly. Ask Claude: “Convert this into a single self-contained HTML file”, then upload that.'
-  if (!/<(html|body|div|main|section|script|canvas|svg)[\s>]/i.test(text)) return 'This doesn’t look like an HTML page. Download the artifact from Claude as an HTML file and upload that.'
+  if (!/<(html|body|div|main|section|script|canvas|svg)[\s>]/i.test(text)) return 'This file can’t be opened as an activity. Choose a PDF, or an artifact downloaded from Claude as an HTML file.'
   return ''
 }
 export const activityUrl = (id, origin = '') => `${origin}/activities/${id}`
-export const activityShareUrl = (activity, origin) => `https://wa.me/?text=${encodeURIComponent(`Practise “${activity.title}” on Philomathean: ${activityUrl(activity.id, origin)}\nLog in with your student account to save your progress.`)}`
-
-// Teachers paste this into Claude so a game also reports its score.
-export const SCORE_PROMPT = 'Please update this activity so that when the student finishes (or finishes a level) it reports the score to my website by running: window.Philomathean?.score(correctAnswers, totalQuestions). Keep saving progress with localStorage, and give me the result as one self-contained HTML file.'
+export const activityShareUrl = (activity, origin) => `https://wa.me/?text=${encodeURIComponent(`Practise “${activity.title}” (${activity.subject}) on Philomathean: ${activityUrl(activity.id, origin)}\nLog in with your student account to save your progress.`)}`

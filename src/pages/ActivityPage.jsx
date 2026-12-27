@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CheckCircle2, CloudOff, RotateCcw } from 'lucide-react'
 import { addPlay, addScore, buildActivityPage, hasSavedState, MAX_STATE_CHARS, readMessage, readState, SANDBOX } from '../activities/bridge'
 import { loadActivity, loadMyActivity, saveProgress, saveState } from '../firebase/activities'
@@ -6,6 +6,9 @@ import { ensureStudentProfile } from '../firebase/student'
 import { loginUrl, useSession } from '../student/session'
 import '../student/student.css'
 import '../activities/activities.css'
+
+// PDF.js is large, so it loads only when a PDF is opened.
+const PdfViewer = lazy(() => import('../activities/PdfViewer'))
 
 const SAVE_DELAY = 1500
 const RETRY_DELAY = 10000
@@ -41,6 +44,7 @@ export default function ActivityPage({ activityId }) {
 
 function Player({ activity, mine, user, role }) {
   const saving = Boolean(mine)
+  const isPdf = activity.kind === 'pdf'
   const frame = useRef(null)
   const [run, setRun] = useState({ number: 0, state: mine?.state || readState('') })
   const [progress, setProgress] = useState(() => mine ? addPlay(mine.progress) : null)
@@ -98,7 +102,7 @@ function Player({ activity, mine, user, role }) {
     return () => { window.removeEventListener('message', onMessage); window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', onHide); flush() }
   }, [saving, update, queueSave, flush])
 
-  const page = useMemo(() => buildActivityPage(activity.html, run.state), [activity.html, run])
+  const page = useMemo(() => isPdf ? '' : buildActivityPage(activity.html, run.state), [isPdf, activity.html, run])
   const restart = () => {
     if (!window.confirm(saving ? 'Start this activity from the beginning? Your best score is kept.' : 'Start this activity from the beginning?')) return
     const empty = readState('')
@@ -121,10 +125,11 @@ function Player({ activity, mine, user, role }) {
       <span className="act-status" role="status">{saving ? <>
         {saveStatus === 'error' ? <><CloudOff size={15} /> Not saved yet. Retrying…</> : saveStatus === 'too-big' ? <><CloudOff size={15} /> Too much to save</> : saveStatus === 'saving' ? 'Saving…' : <><CheckCircle2 size={15} /> {run.number === 0 && hasSavedState(run.state) ? 'Progress saved' : 'Saving is on'}</>}
         {progress.bestScore != null && ` · Best ${progress.bestScore}%`}
-      </> : role ? 'Teacher preview: progress isn’t saved' : <>Playing as a guest. <a href={loginUrl(window.location.pathname)}>Log in to save progress</a></>}</span>
+      </> : role ? 'Teacher preview: progress isn’t saved' : <>{isPdf ? 'Viewing' : 'Playing'} as a guest. <a href={loginUrl(window.location.pathname)}>Log in to save progress</a></>}</span>
       {saving && !progress.completed && <button type="button" onClick={() => update({ ...progress, completed: true })}><CheckCircle2 size={15} /> I’ve finished</button>}
-      <button type="button" onClick={restart}><RotateCcw size={15} /> Start again</button>
+      {!isPdf && <button type="button" onClick={restart}><RotateCcw size={15} /> Start again</button>}
     </header>
-    <iframe key={run.number} ref={frame} className="act-frame" title={activity.title} srcDoc={page} sandbox={SANDBOX} allow="fullscreen; autoplay; clipboard-write" />
+    {isPdf ? <Suspense fallback={<div className="st-dash-loading"><span className="st-spinner" /> Opening the PDF…</div>}><PdfViewer bytes={activity.bytes} name={activity.title} /></Suspense>
+      : <iframe key={run.number} ref={frame} className="act-frame" title={activity.title} srcDoc={page} sandbox={SANDBOX} allow="fullscreen; autoplay; clipboard-write" />}
   </main>
 }

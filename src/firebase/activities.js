@@ -1,6 +1,6 @@
-// Practice activities (interactive HTML pages such as games made with Claude) and each student's progress in them.
+// Practice activities (PDFs, or interactive HTML pages such as games made with Claude) and each student's progress in them.
 //   activities/{id}                          details; published ones are public, so anyone can play
-//   activities/{id}/parts/{version}-{index}  the HTML file
+//   activities/{id}/parts/{version}-{index}  the PDF or HTML file
 //   activityProgress/{uid_activityId}        plays, scores and completion; the student writes, teachers read
 //   activityStates/{uid_activityId}          what the activity itself saved (its localStorage); only the student reads it
 import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where } from 'firebase/firestore'
@@ -22,13 +22,15 @@ export const loadActivity = async (id) => {
   const snapshot = await getDoc(activityRef(id)).catch((error) => { if (error.code === 'permission-denied') return null; throw error })
   if (!snapshot?.exists()) return null
   const activity = { id, ...snapshot.data() }
-  return { ...activity, html: new TextDecoder().decode(await downloadParts(activityRef(id), activity)) }
+  const bytes = await downloadParts(activityRef(id), activity)
+  // Activities saved before PDFs were possible have no kind.
+  return activity.kind === 'pdf' ? { ...activity, bytes } : { ...activity, html: new TextDecoder().decode(bytes) }
 }
-// `html` is only needed for a new activity or to replace its page.
-export const saveActivity = (existing, values, html, teacher, onProgress) => saveWithFile(existing ? activityRef(existing.id) : doc(collection(db, 'activities')), existing, {
-  title: clean(values.title, 120), subject: clean(values.subject, 60), topic: clean(values.topic, 80), description: clean(values.description, 500), published: Boolean(values.published),
+// `file` = { kind: 'pdf' | 'html', bytes }, only needed for a new activity or to replace its file.
+export const saveActivity = (existing, values, file, teacher, onProgress) => saveWithFile(existing ? activityRef(existing.id) : doc(collection(db, 'activities')), existing, {
+  title: clean(values.title, 120), subject: clean(values.subject, 60), topic: clean(values.topic, 80), description: clean(values.description, 500), published: Boolean(values.published), kind: file?.kind || existing?.kind || 'html',
   teacherUid: teacher.uid, teacherName: clean(teacher.name, 80), createdAt: existing?.createdAt || serverTimestamp(), updatedAt: serverTimestamp(),
-}, html ? new TextEncoder().encode(html) : null, onProgress)
+}, file?.bytes, onProgress)
 export const deleteActivity = (activity) => deleteWithFile(activityRef(activity.id), activity)
 
 // ---------- Progress ----------
