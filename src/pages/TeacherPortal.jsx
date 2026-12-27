@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  BookOpen, CalendarClock, CheckCircle2, ClipboardList, Clock3, ExternalLink, LifeBuoy, LogOut, Pencil, Plus, Search, Star, Trash2, Trophy, Undo2, UserRound, Users, X,
+  BookOpen, CalendarClock, CheckCircle2, ClipboardList, Clock3, ExternalLink, FileText, Gamepad2, LifeBuoy, LogOut, Pencil, Plus, Search, Star, Trash2, Trophy, Undo2, UserRound, Users, X,
 } from 'lucide-react'
 import { signOut } from 'firebase/auth'
 import { auth } from '../firebase/config'
@@ -19,6 +19,9 @@ import { ConfirmDialog, Drawer, EmptyState, SkeletonRows, ToastStack } from '../
 import { useToasts } from '../components/admin/hooks'
 import { loginUrl } from '../student/session'
 import ShareRatingLink from '../teacher/ShareRatingLink'
+import { PapersTab } from '../teacher/PapersTab'
+import { ActivitiesTab } from '../teacher/ActivitiesTab'
+import { SUBJECTS } from '../teacher/subjects'
 import '../components/admin/admin.css'
 import '../teacher/teacher.css'
 
@@ -28,10 +31,11 @@ const TABS = [
   ['remedial', 'Remedials', LifeBuoy],
   ['leaderboard', 'Leaderboard & streaks', Trophy],
   ['schedule', 'Next tests', CalendarClock],
+  ['papers', 'Test papers', FileText],
+  ['activities', 'Practice activities', Gamepad2],
   ['material', 'Teaching material', BookOpen],
   ['rating', 'Teacher rating', Star],
 ]
-const SUBJECTS = ['IGCSE International Maths 0607', 'IGCSE Additional Maths 0606', 'IGCSE Mathematics 0580', 'IBDP Math AI SL', 'IBDP Math AA SL', 'IBDP Math AI HL', 'IBDP Math AA HL', 'AS Level Mathematics', 'A Level Mathematics', 'MYP 3 Mathematics', 'MYP 4 Mathematics', 'MYP 5 Mathematics', 'Grade 6 Mathematics', 'Grade 7 Mathematics', 'Grade 8 Mathematics', 'Checkpoint', 'AMC', 'SAT', 'PSAT', 'Olympiad']
 const PROGRAMMES = ['IGCSE Mathematics', 'IBDP Mathematics', 'AS & A Level', 'IB MYP', 'Grades 6–8 Foundation', 'Entrance exams', 'General']
 const readTab = () => { const tab = new URLSearchParams(window.location.search).get('tab'); return TABS.some(([id]) => id === tab) ? tab : 'tests' }
 const settled = (result, fallback = []) => result.status === 'fulfilled' ? result.value : fallback
@@ -162,6 +166,8 @@ function Workspace({ staff }) {
         : tab === 'remedial' ? <RemedialTab marks={data.marks} me={me} reload={load} notify={notify} onEdit={setEntry} />
         : tab === 'leaderboard' ? <LeaderboardTab marks={data.marks} />
         : tab === 'schedule' ? <ScheduleTab schedule={data.schedule} me={me} reload={load} notify={notify} onEnterMarks={(test) => setEntry({ test: { testTitle: test.title, subject: test.subject, testDate: test.date, maxScore: test.maxScore } })} />
+        : tab === 'papers' ? <PapersTab me={me} notify={notify} />
+        : tab === 'activities' ? <ActivitiesTab me={me} notify={notify} />
         : tab === 'material' ? <MaterialTab materials={data.materials} admin={staff.admin} reload={load} notify={notify} />
         : <RatingTab ratings={data.ratings} teachers={data.teachers} admin={staff.admin} me={me} />}
     </main>

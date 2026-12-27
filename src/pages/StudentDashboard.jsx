@@ -23,6 +23,7 @@ import { loginUrl, useSession } from '../student/session'
 import { useStudentData } from '../student/useStudent'
 import { ReportPanel } from '../student/ReportPanel'
 import { LeaderboardPanel } from '../student/LeaderboardPanel'
+import { ActivityLibrary } from '../activities/ActivityLibrary'
 import { StreakCard } from '../student/StreakCard'
 import { subscribeLeaderboards, subscribeStudentMarks } from '../firebase/teaching'
 import { formatWeek, remedialStatus, weekOf } from '../teacher/marks'
@@ -78,6 +79,7 @@ export default function StudentDashboard() {
       <section className="st-dash-main">
         {tab === 'overview' && <Overview {...panelProps} name={name} />}
         {tab === 'courses' && <CoursesPanel {...panelProps} />}
+        {tab === 'activities' && <><PanelHead title="Practice activities" text="Games and interactive lessons from your teachers. Your progress is saved automatically." /><ActivityLibrary uid={user.uid} /></>}
         {tab === 'progress' && <ProgressPanel {...panelProps} />}
         {tab === 'report' && <ReportPanel user={user} />}
         {tab === 'leaderboard' && <LeaderboardPanel user={user} summary={summary} practiseHref={practiseHref(summary)} />}

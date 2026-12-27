@@ -218,3 +218,10 @@
 .tp-share-rating { display: inline-flex; align-items: center; gap: 6px; }
 .tp-whatsapp { color: #128c4a; border-color: #bfe5cf; }
 .tp-whatsapp:hover { color: #0b6b37; border-color: #128c4a; }
+
+/* ---------- Test papers and practice activities ---------- */
+.adm-row.tp-file-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.tp-file-row .adm-row-main small { white-space: normal; }
+.tp-file-row .tp-chip { width: fit-content; margin-top: 6px; }
+@media (max-width: 760px) { .adm-row.tp-file-row { grid-template-columns: minmax(0, 1fr); } .tp-file-row .adm-row-actions { flex-wrap: wrap; justify-content: flex-start; } }
+.tp-panel .adm-panel-head p a { color: var(--blue); font-weight: 700; }

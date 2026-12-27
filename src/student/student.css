@@ -765,3 +765,9 @@
 .st-portal-block .st-empty-page { padding-top: 80px; }
 .st-portal-block-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; margin-bottom: 16px; border-radius: 50%; background: #eef2ff; color: #3730a3; }
 .st-portal-block-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+
+/* The signed-in bar is full on laptops: Progress, then Activities, move out of it. Both stay in the dashboard menu. */
+@media (min-width: 1481px) { .st-coursebar-standalone .st-coursebar-inner { max-width: 1440px; } }
+@media (max-width: 1480px) { .st-coursebar-standalone .st-hide-sm { display: none; } }
+@media (max-width: 1240px) { .st-coursebar-standalone .st-bar-activities { display: none; } }
+.st-hub-hero p a { color: var(--st-blue-dark); font-weight: 700; }

@@ -28,6 +28,9 @@ const StudentOnly = lazy(() => import('./student/StudentOnly'))
 const SharedProgress = lazy(() => import('./pages/SharedProgress'))
 // Shareable teacher-rating page (/rate/{teacherUid}), sent to students over WhatsApp.
 const RateTeacher = lazy(() => import('./pages/RateTeacher'))
+// Practice activities: anyone can play; signed-in students keep their progress.
+const ActivitiesPage = lazy(() => import('./pages/ActivitiesPage'))
+const ActivityPage = lazy(() => import('./pages/ActivityPage'))
 // Teacher portal: test marks, student-wise performance, test schedule, teaching material and ratings.
 const TeacherPortal = lazy(() => import('./pages/TeacherPortal'))
 
@@ -173,6 +176,9 @@ function App() {
   if (path === '/dashboard') return <Suspense fallback={pageFallback}><StudentOnly><StudentDashboard /></StudentOnly></Suspense>
   if (path === '/courses') return <Suspense fallback={pageFallback}><StudentOnly><CoursesPage /></StudentOnly></Suspense>
   if (path === '/quiz') return <Suspense fallback={pageFallback}><StudentOnly><QuizPage /></StudentOnly></Suspense>
+  if (path === '/activities') return <Suspense fallback={pageFallback}><ActivitiesPage /></Suspense>
+  const activityId = path.match(/^\/activities\/([A-Za-z0-9]+)$/)?.[1]
+  if (activityId) return <Suspense fallback={pageFallback}><ActivityPage activityId={activityId} /></Suspense>
   const courseId = path.match(/^\/courses\/([a-z0-9-]+)$/)?.[1]
   if (courseId) return <Suspense fallback={pageFallback}><StudentOnly><CoursePage courseId={courseId} /></StudentOnly></Suspense>
   const shareId = path.match(/^\/progress\/([a-z0-9]+)$/)?.[1]

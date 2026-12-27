@@ -1,0 +1,2 @@
+// Subjects suggested wherever a teacher types one (marks, schedule, test papers, activities).
+export const SUBJECTS = ['IGCSE International Maths 0607', 'IGCSE Additional Maths 0606', 'IGCSE Mathematics 0580', 'IBDP Math AI SL', 'IBDP Math AA SL', 'IBDP Math AI HL', 'IBDP Math AA HL', 'AS Level Mathematics', 'A Level Mathematics', 'MYP 3 Mathematics', 'MYP 4 Mathematics', 'MYP 5 Mathematics', 'Grade 6 Mathematics', 'Grade 7 Mathematics', 'Grade 8 Mathematics', 'Checkpoint', 'AMC', 'SAT', 'PSAT', 'Olympiad']

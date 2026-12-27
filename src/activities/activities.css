@@ -1,0 +1,18 @@
+.act-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; }
+.act-search { display: flex; flex: 1 1 240px; align-items: center; gap: 8px; max-width: 420px; padding: 0 14px; border: 1px solid var(--st-line); border-radius: 12px; color: var(--st-muted); background: #fff; }
+.act-search:focus-within { border-color: var(--st-blue); }
+.act-search input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; color: var(--st-ink); background: transparent; font: 500 15px var(--sans); }
+.act-filters select { height: 46px; max-width: 100%; padding: 0 12px; border: 1px solid var(--st-line); border-radius: 12px; color: var(--st-ink); background: #fff; font: 600 14px var(--sans); }
+.act-subject { color: var(--st-muted); font-size: 12.5px; }
+
+/* The player fills the screen: a slim bar on top, the activity below. */
+.st-page.act-player { display: flex; min-height: 0; flex-direction: column; height: 100vh; height: 100dvh; background: #fff; }
+.act-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px; border-bottom: 1px solid var(--st-line); background: #fff; }
+.act-bar > a.act-back { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--st-ink); font: 700 14px var(--sans); text-decoration: none; }
+.act-bar h1 { flex: 1 1 140px; min-width: 0; margin: 0; overflow: hidden; color: var(--st-ink); font: 800 17px var(--display); text-overflow: ellipsis; white-space: nowrap; }
+.act-status { display: inline-flex; align-items: center; gap: 6px; color: var(--st-muted); font: 600 13px var(--sans); }
+.act-status a { color: var(--st-blue); font-weight: 700; }
+.act-bar button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--st-line); border-radius: 999px; color: var(--st-ink); background: #fff; font: 700 13px var(--sans); cursor: pointer; }
+.act-bar button:hover { border-color: var(--st-ink); }
+.act-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
+@media (max-width: 640px) { .act-bar { padding: 6px 12px; } .act-bar h1 { flex-basis: 60%; font-size: 15px; } .act-status { flex: 1 1 200px; } .act-bar button { min-height: 36px; padding: 0 12px; } }

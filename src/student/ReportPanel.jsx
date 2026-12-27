@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { CalendarClock, CheckCircle2, LifeBuoy, MessageSquareText, Star } from 'lucide-react'
+import { CalendarClock, CheckCircle2, FileText, LifeBuoy, MessageSquareText, Star } from 'lucide-react'
 import { listTeachers, rateTeacher, subscribeMyRatings, subscribeStudentMarks, subscribeUpcomingTests } from '../firebase/teaching'
+import { openTestPaper, subscribeSharedPapers } from '../firebase/papers'
+import { PAPER_KINDS } from '../teacher/paperKinds'
 import { belowPass, byDate, formatDay, percent, remedialStatus, todayISO } from '../teacher/marks'
 import { ProgressCardView, Worksheet } from '../teacher/ProgressCardView'
 
@@ -15,6 +17,7 @@ export function ReportPanel({ user }) {
     {marks !== null && <MyResults marks={marks} />}
     <div className="st-card"><div className="st-card-head"><h2>My progress card</h2><small>Before vs after, and vs school</small></div>
       {marks === null ? <p className="st-muted-box">Loading your marks…</p> : <ProgressCardView marks={marks} emptyText="Your teachers haven’t entered any test marks yet. They’ll appear here after your first test." />}</div>
+    <SharedPapers />
     <div className="st-grid-2">
       <div className="st-card"><div className="st-card-head"><h2>Next tests</h2></div>
         {tests.length ? <ul className="st-topic-list">{tests.map((test) => <li key={test.id}><span><strong>{test.title}</strong><small>{test.subject}{test.batch ? ` · ${test.batch}` : ''}{test.notes ? ` · ${test.notes}` : ''}</small></span><span className="st-score"><CalendarClock size={14} /> {formatDay(test.date)}{test.time ? ` ${test.time}` : ''}</span></li>)}</ul>
@@ -22,6 +25,24 @@ export function ReportPanel({ user }) {
       <RateTeachers user={user} />
     </div>
   </>
+}
+
+// Test papers, mark schemes and worksheets a teacher has shared. Hidden until there is one.
+function SharedPapers() {
+  const [papers, setPapers] = useState([])
+  const [opening, setOpening] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => subscribeSharedPapers(setPapers), [])
+  if (!papers.length) return null
+  const open = async (paper) => {
+    setOpening(paper.id); setError('')
+    try { await openTestPaper(paper) } catch { setError(`${paper.title} could not be opened. Check your connection and try again.`) } finally { setOpening('') }
+  }
+  return <div className="st-card"><div className="st-card-head"><h2>Test papers</h2><small>Shared by your teachers</small></div>
+    <ul className="st-topic-list">{papers.map((paper) => <li key={paper.id}><span><strong>{paper.title}</strong><small>{[PAPER_KINDS[paper.kind], paper.subject, paper.batch, formatDay(paper.testDate)].filter(Boolean).join(' · ')}</small>{paper.notes && <small>{paper.notes}</small>}</span>
+      <button type="button" className="st-secondary" disabled={opening === paper.id} onClick={() => open(paper)} aria-label={`Open ${paper.title}`}><FileText size={15} /> {opening === paper.id ? 'Opening…' : 'Open PDF'}</button></li>)}</ul>
+    {error && <p className="st-muted-box" role="alert">{error}</p>}
+  </div>
 }
 
 const tone = (value) => value >= 75 ? 'good' : value >= 50 ? 'mid' : 'low'

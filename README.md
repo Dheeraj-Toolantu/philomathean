@@ -63,6 +63,16 @@ Students sign up at `/login` with email and password, Google or Facebook and lan
 - **One account per email**: if a student signs in with Facebook using an email that already has an account (password or Google), the login page asks them to log in the original way once. Facebook is then linked to that account, so either method signs them in from then on. Then run `firebase deploy --only firestore:rules,storage` to deploy the updated rules.
 - **Note**: practice questions are bundled with the website, so Gold controls access in the app but does not hide question content. To protect paid questions, store them in Firestore behind rules.
 
+## Test papers and practice activities
+
+Both are managed by teachers and administrators at `/teacher`. The files are stored in Firestore in parts (`src/activities/fileParts.js`), so `firestore.rules` decides who can open them.
+
+- **Test papers** (`testPapers`): teachers upload PDFs (up to 20 MB). A paper is visible to teachers only until it is shared; shared papers appear for every student account under Dashboard → My marks.
+- **Practice activities** (`activities`): teachers upload one self-contained HTML page (up to 5 MB), such as a game made with Claude. Published activities are public at `/activities` and `/activities/<id>`.
+- **Security**: activities run in a sandboxed `<iframe>` without `allow-same-origin`, so an uploaded page can't reach the website, the student's login or Firebase. Never add `allow-same-origin`.
+- **Saved progress**: `src/activities/bridge.js` gives each activity working `localStorage` and `window.storage`. For student accounts that data is saved to `activityStates`, and plays, scores and completion to `activityProgress`, which teachers can see. Guests and teachers can play, but nothing is saved.
+- **Scores**: an activity reports a score with `window.Philomathean?.score(correct, total)`, or completion with `window.Philomathean?.complete()`.
+
 ## Phone & tablet app (past papers)
 
 The past papers section for students is an **Android and iOS app only**. It runs on phones and tablets and is not on the website or on desktops:

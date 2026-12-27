@@ -222,6 +222,67 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------- Test papers and practice activities (teacher portal) ----------
+    // Files are stored in parts under their document (see src/activities/fileParts.js), so the rules here decide who opens them.
+    function validFile(data) { return data.version is string && data.version.matches('^[a-f0-9]{12}$') && data.partCount is int && data.partCount > 0 && data.partCount <= 40; }
+    function validPart(data) { return data.keys().hasOnly(['data']) && data.data is bytes && data.data.size() <= 800000; }
+
+    // Test papers stay with teachers until one is shared; then student accounts can open it.
+    match /testPapers/{paperId} {
+      allow read: if isStaff() || (resource.data.shared == true && isStudentAccount());
+      allow create, update: if isStaff()
+        && request.resource.data.keys().hasOnly(['title', 'subject', 'kind', 'batch', 'testDate', 'notes', 'shared', 'fileName', 'fileSize', 'version', 'partCount', 'teacherUid', 'teacherName', 'createdAt', 'updatedAt'])
+        && shortString(request.resource.data.title, 120) && request.resource.data.title.size() > 0 && shortString(request.resource.data.subject, 60)
+        && request.resource.data.kind in ['question-paper', 'mark-scheme', 'worksheet'] && shortString(request.resource.data.batch, 80)
+        && request.resource.data.testDate is string && request.resource.data.testDate.size() == 10 && shortString(request.resource.data.notes, 500)
+        && request.resource.data.shared is bool && shortString(request.resource.data.fileName, 200) && request.resource.data.fileSize is int
+        && validFile(request.resource.data) && request.resource.data.teacherUid == request.auth.uid && shortString(request.resource.data.teacherName, 80);
+      allow delete: if isStaff();
+      match /parts/{partId} {
+        allow get: if isStaff() || (isStudentAccount() && get(/databases/$(database)/documents/testPapers/$(paperId)).data.shared == true);
+        allow create: if isStaff() && validPart(request.resource.data);
+        allow delete: if isStaff();
+      }
+    }
+
+    // Published activities are public: visitors can play without an account. Only student accounts can save progress.
+    match /activities/{activityId} {
+      allow read: if resource.data.published == true || isStaff();
+      allow create, update: if isStaff()
+        && request.resource.data.keys().hasOnly(['title', 'subject', 'topic', 'description', 'published', 'version', 'partCount', 'teacherUid', 'teacherName', 'createdAt', 'updatedAt'])
+        && shortString(request.resource.data.title, 120) && request.resource.data.title.size() > 0 && shortString(request.resource.data.subject, 60)
+        && shortString(request.resource.data.topic, 80) && shortString(request.resource.data.description, 500) && request.resource.data.published is bool
+        && validFile(request.resource.data) && request.resource.data.teacherUid == request.auth.uid && shortString(request.resource.data.teacherName, 80);
+      allow delete: if isStaff();
+      match /parts/{partId} {
+        allow get: if get(/databases/$(database)/documents/activities/$(activityId)).data.published == true || isStaff();
+        allow create: if isStaff() && validPart(request.resource.data);
+        allow delete: if isStaff();
+      }
+    }
+    function ownsActivityRecord(recordId, data) {
+      return isStudentAccount() && data.studentUid == request.auth.uid && data.activityId is string && recordId == request.auth.uid + '_' + data.activityId
+        && data.updatedAt == request.time && exists(/databases/$(database)/documents/activities/$(data.activityId));
+    }
+    function optionalPercent(value) { return value == null || (value is int && value >= 0 && value <= 100); }
+    // A missing record is readable by its owner, so the player can tell "never played" from "couldn't load".
+    match /activityProgress/{recordId} {
+      allow get: if request.auth != null && recordId.matches(request.auth.uid + '_.*');
+      allow read: if isStaff() || (request.auth != null && resource.data.studentUid == request.auth.uid);
+      allow create, update: if ownsActivityRecord(recordId, request.resource.data)
+        && request.resource.data.keys().hasOnly(['studentUid', 'studentName', 'activityId', 'plays', 'lastScore', 'bestScore', 'completed', 'updatedAt'])
+        && shortString(request.resource.data.studentName, 80) && request.resource.data.plays is int && request.resource.data.plays >= 0 && request.resource.data.plays <= 100000
+        && optionalPercent(request.resource.data.lastScore) && optionalPercent(request.resource.data.bestScore) && request.resource.data.completed is bool;
+      allow delete: if isAdmin();
+    }
+    // What the activity saved for the student (its own save data). Private to the student.
+    match /activityStates/{recordId} {
+      allow get: if request.auth != null && recordId.matches(request.auth.uid + '_.*');
+      allow create, update: if ownsActivityRecord(recordId, request.resource.data)
+        && request.resource.data.keys().hasOnly(['studentUid', 'activityId', 'state', 'updatedAt']) && shortString(request.resource.data.state, 300000);
+      allow delete: if isAdmin();
+    }
+
     // Students rate teachers 1–5 (one rating per teacher, which they can change). Teachers see only ratings of themselves.
     // Only student accounts can rate: the rater needs a student profile and must not be a teacher or waiting for teacher access.
     function isStudentAccount() {

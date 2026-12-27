@@ -58,7 +58,7 @@ export function StudentHeader({ programme, active }) {
   if (user) return <CourseBar programme={programme} active={active} standalone />
   // Avoid flashing the marketing header while Firebase restores a signed-in session.
   if (status === 'loading') return <div className="st-coursebar st-coursebar-standalone" aria-hidden="true"><div className="st-coursebar-inner"><BrandLockup /></div></div>
-  return <><SiteHeader active={active === 'courses' ? 'courses' : undefined} /><CourseBar programme={programme} active={active} /></>
+  return <><SiteHeader active={active === 'courses' || active === 'activities' ? active : undefined} /><CourseBar programme={programme} active={active} /></>
 }
 
 export function CourseBar({ programme: initialProgramme = 'igcse', active, standalone = false }) {
@@ -77,6 +77,7 @@ export function CourseBar({ programme: initialProgramme = 'igcse', active, stand
         <span className="st-bar-divider" aria-hidden="true" />
         <button type="button" className={menu === 'subjects' ? 'st-bar-button st-bar-pill open' : 'st-bar-button'} aria-expanded={menu === 'subjects'} onClick={() => toggle('subjects')}>Subjects {menu === 'subjects' ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</button>
         <a className={active === 'courses' ? 'st-bar-link active' : 'st-bar-link'} href="/courses">All courses</a>
+        <a className={active === 'activities' ? 'st-bar-link st-bar-activities active' : 'st-bar-link st-bar-activities'} href="/activities">Activities</a>
         {user && <a className={active === 'dashboard' ? 'st-bar-link active' : 'st-bar-link'} href="/dashboard">My dashboard</a>}
         {user && <a className="st-bar-link st-hide-sm" href={dashboardUrl('progress')}>Progress</a>}
       </div>
